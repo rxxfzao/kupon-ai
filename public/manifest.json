@@ -1,0 +1,10 @@
+{
+  "name": "KuponAI — Akıllı İddaa Maç Analiz",
+  "short_name": "KuponAI",
+  "description": "Arkadaş grubu için yapay zeka destekli İddaa maç analizi, kupon risk ölçer ve WhatsApp paylaşım aracı.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#10b981",
+  "orientation": "portrait"
+}
