@@ -1,24 +1,60 @@
 @import "tailwindcss";
 
+@theme inline {
+  --font-serif: var(--font-serif-display), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-sans-ui), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-mono-data), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
 @layer base {
+  html,
   body {
-    background-color: #090d16;
-    color: #f1f5f9;
+    background-color: #F3EFE6;
+    color: #141614;
+  }
+
+  * {
+    border-color: #D4CCBC;
   }
 }
 
-/* Clean custom scrollbar */
+/* Archival print scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
 }
+
 ::-webkit-scrollbar-track {
-  background: #0f1623;
+  background: #F3EFE6;
 }
+
 ::-webkit-scrollbar-thumb {
-  background: #273449;
-  border-radius: 999px;
+  background: #C7BEA9;
+  border-radius: 2px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
-  background: #3b4f6e;
+  background: #8E8878;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes livePulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.animate-live-dot {
+  animation: livePulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }

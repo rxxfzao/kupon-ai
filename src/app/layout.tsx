@@ -1,23 +1,42 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
+import { Fraunces, IBM_Plex_Mono, IBM_Plex_Sans } from 'next/font/google';
 import './globals.css';
 
-const inter = Inter({ subsets: ['latin'] });
+const fraunces = Fraunces({
+  subsets: ['latin', 'latin-ext'],
+  weight: ['600', '700', '800'],
+  variable: '--font-serif-display',
+  display: 'swap',
+});
+
+const ibmPlexSans = IBM_Plex_Sans({
+  subsets: ['latin', 'latin-ext'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-sans-ui',
+  display: 'swap',
+});
+
+const ibmPlexMono = IBM_Plex_Mono({
+  subsets: ['latin', 'latin-ext'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-mono-data',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
-  title: 'KuponAI — Yapay Zeka İddaa Maç Analizi',
+  title: 'SAHA — İstatistiksel İddaa Masası',
   description:
-    'Canlı bülten, Poisson xG gol beklentisi, AI kupon risk analizi ve WhatsApp paylaşımı.',
+    'Dixon-Coles xG skor matrisi, canlı bülten, özel oran EV hesaplayıcı, Monte Carlo kupon simülasyonu ve kasa takibi.',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'black-translucent',
-    title: 'KuponAI',
+    statusBarStyle: 'default',
+    title: 'SAHA',
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#090d16',
+  themeColor: '#F3EFE6',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
@@ -29,10 +48,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="tr" className="dark">
-      <body
-        className={`${inter.className} bg-[#090d16] text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200`}
-      >
+    <html
+      lang="tr"
+      className={`${fraunces.variable} ${ibmPlexSans.variable} ${ibmPlexMono.variable}`}
+    >
+      <body className="min-h-screen bg-[#F3EFE6] font-sans text-[#141614] antialiased selection:bg-[#0F4C3A]/20 selection:text-[#141614]">
         {children}
       </body>
     </html>

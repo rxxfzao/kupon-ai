@@ -8,6 +8,8 @@ import {
   H2HMatch,
   LeagueConfig,
   Match,
+  MatchLeaderItem,
+  MatchNewsItem,
   MatchOdds,
   RecentGame,
   TeamInfo,
@@ -22,17 +24,9 @@ export const LEAGUES: LeagueConfig[] = [
     espnSlug: 'tur.1',
     name: 'Trendyol Süper Lig',
     shortName: 'Süper Lig',
-    flag: '🇹🇷',
+    countryCode: 'TR',
     sport: 'football',
-  },
-  {
-    id: 'eng.1',
-    espnSport: 'soccer',
-    espnSlug: 'eng.1',
-    name: 'Premier League',
-    shortName: 'Premier Lig',
-    flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿',
-    sport: 'football',
+    priority: 1,
   },
   {
     id: 'uefa.champions',
@@ -40,8 +34,19 @@ export const LEAGUES: LeagueConfig[] = [
     espnSlug: 'uefa.champions',
     name: 'Şampiyonlar Ligi',
     shortName: 'UCL',
-    flag: '🏆',
+    countryCode: 'EU',
     sport: 'football',
+    priority: 2,
+  },
+  {
+    id: 'eng.1',
+    espnSport: 'soccer',
+    espnSlug: 'eng.1',
+    name: 'Premier League',
+    shortName: 'Premier Lig',
+    countryCode: 'EN',
+    sport: 'football',
+    priority: 3,
   },
   {
     id: 'esp.1',
@@ -49,8 +54,9 @@ export const LEAGUES: LeagueConfig[] = [
     espnSlug: 'esp.1',
     name: 'La Liga',
     shortName: 'La Liga',
-    flag: '🇪🇸',
+    countryCode: 'ES',
     sport: 'football',
+    priority: 4,
   },
   {
     id: 'ita.1',
@@ -58,8 +64,9 @@ export const LEAGUES: LeagueConfig[] = [
     espnSlug: 'ita.1',
     name: 'Serie A',
     shortName: 'Serie A',
-    flag: '🇮🇹',
+    countryCode: 'IT',
     sport: 'football',
+    priority: 5,
   },
   {
     id: 'ger.1',
@@ -67,8 +74,29 @@ export const LEAGUES: LeagueConfig[] = [
     espnSlug: 'ger.1',
     name: 'Bundesliga',
     shortName: 'Bundesliga',
-    flag: '🇩🇪',
+    countryCode: 'DE',
     sport: 'football',
+    priority: 6,
+  },
+  {
+    id: 'uefa.europa',
+    espnSport: 'soccer',
+    espnSlug: 'uefa.europa',
+    name: 'UEFA Avrupa Ligi',
+    shortName: 'UEL',
+    countryCode: 'EU',
+    sport: 'football',
+    priority: 7,
+  },
+  {
+    id: 'uefa.europa.conf',
+    espnSport: 'soccer',
+    espnSlug: 'uefa.europa.conf',
+    name: 'UEFA Konferans Ligi',
+    shortName: 'UECL',
+    countryCode: 'EU',
+    sport: 'football',
+    priority: 8,
   },
   {
     id: 'fra.1',
@@ -76,8 +104,39 @@ export const LEAGUES: LeagueConfig[] = [
     espnSlug: 'fra.1',
     name: 'Ligue 1',
     shortName: 'Ligue 1',
-    flag: '🇫🇷',
+    countryCode: 'FR',
     sport: 'football',
+    priority: 9,
+  },
+  {
+    id: 'ned.1',
+    espnSport: 'soccer',
+    espnSlug: 'ned.1',
+    name: 'Eredivisie',
+    shortName: 'Eredivisie',
+    countryCode: 'NL',
+    sport: 'football',
+    priority: 10,
+  },
+  {
+    id: 'por.1',
+    espnSport: 'soccer',
+    espnSlug: 'por.1',
+    name: 'Primeira Liga',
+    shortName: 'Primeira Liga',
+    countryCode: 'PT',
+    sport: 'football',
+    priority: 11,
+  },
+  {
+    id: 'tur.2',
+    espnSport: 'soccer',
+    espnSlug: 'tur.2',
+    name: 'TFF 1. Lig',
+    shortName: '1. Lig',
+    countryCode: 'TR',
+    sport: 'football',
+    priority: 12,
   },
   {
     id: 'nba',
@@ -85,17 +144,11 @@ export const LEAGUES: LeagueConfig[] = [
     espnSlug: 'nba',
     name: 'NBA Basketbol',
     shortName: 'NBA',
-    flag: '🏀',
+    countryCode: 'US',
     sport: 'basketball',
+    priority: 13,
   },
 ];
-
-function formatDateYYYYMMDD(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}${m}${day}`;
-}
 
 function moneylineToDecimal(ml: number | undefined): number | undefined {
   if (!ml || isNaN(ml) || ml === 0) return undefined;
@@ -123,7 +176,7 @@ function extractEspnOdds(comp: any): Partial<MatchOdds> {
 }
 
 /**
- * Fetch real league standings table (goals scored, conceded, rank, points)
+ * Fetch real league standings table (goals scored, conceded, rank, points, attackIndex, defenseIndex)
  */
 async function fetchLeagueStandings(league: LeagueConfig): Promise<{
   byTeamId: Map<string, TeamStandingStats>;
@@ -142,25 +195,52 @@ async function fetchLeagueStandings(league: LeagueConfig): Promise<{
     const res = await fetch(url, {
       signal: controller.signal,
       next: { revalidate: 600 },
-      headers: { 'User-Agent': 'KuponAI/2.0' },
+      headers: { 'User-Agent': 'KuponAI/3.0' },
     });
     if (!res.ok) return { byTeamId, leagueAvgGoals: 1.38 };
     const data = await res.json();
 
+    // Collect entries across all children groups safely
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const entries: any[] = data?.children?.[0]?.standings?.entries ?? [];
-    const totalTeams = entries.length || 18;
+    const rawEntries: any[] = [];
+    const children = Array.isArray(data?.children) ? data.children : [];
+    for (const child of children) {
+      const list = child?.standings?.entries;
+      if (Array.isArray(list)) {
+        rawEntries.push(...list);
+      }
+    }
+
+    const totalTeams = rawEntries.length || 18;
     let totalGoals = 0;
     let totalGames = 0;
 
-    for (const entry of entries) {
+    interface RawRow {
+      teamId: string;
+      rank: number;
+      points: number;
+      gp: number;
+      wins: number;
+      draws: number;
+      losses: number;
+      gf: number;
+      ga: number;
+      gfPerGame: number;
+      gaPerGame: number;
+      ppg: number;
+    }
+
+    const rows: RawRow[] = [];
+
+    for (const entry of rawEntries) {
       const teamId = String(entry?.team?.id ?? '');
       if (!teamId) continue;
 
       const statMap = new Map<string, number>();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       for (const st of entry?.stats ?? []) {
-        const val = typeof st.value === 'number' ? st.value : parseFloat(st.displayValue);
+        const val =
+          typeof st.value === 'number' ? st.value : parseFloat(st.displayValue);
         if (!isNaN(val)) statMap.set(st.name, val);
       }
 
@@ -176,25 +256,51 @@ async function fetchLeagueStandings(league: LeagueConfig): Promise<{
       totalGoals += gf;
       totalGames += gp;
 
-      byTeamId.set(teamId, {
+      rows.push({
+        teamId,
         rank,
-        totalTeams,
         points,
-        gamesPlayed: gp,
+        gp,
         wins,
         draws,
         losses,
-        goalsFor: gf,
-        goalsAgainst: ga,
-        goalDiff: gf - ga,
-        goalsForPerGame: gp > 0 ? gf / gp : 1.35,
-        goalsAgainstPerGame: gp > 0 ? ga / gp : 1.35,
+        gf,
+        ga,
+        gfPerGame: gp > 0 ? gf / gp : 1.35,
+        gaPerGame: gp > 0 ? ga / gp : 1.35,
         ppg: gp > 0 ? points / gp : 1.3,
       });
     }
 
     const leagueAvgGoals =
-      totalGames > 10 ? Math.max(1.05, Math.min(1.85, totalGoals / totalGames)) : 1.38;
+      totalGames > 10
+        ? Math.max(1.05, Math.min(1.85, totalGoals / totalGames))
+        : 1.38;
+
+    for (const row of rows) {
+      const attackIndex = Math.round((row.gfPerGame / leagueAvgGoals) * 100);
+      const defenseIndex = Math.round(
+        (leagueAvgGoals / Math.max(0.3, row.gaPerGame)) * 100
+      );
+
+      byTeamId.set(row.teamId, {
+        rank: row.rank,
+        totalTeams,
+        points: row.points,
+        gamesPlayed: row.gp,
+        wins: row.wins,
+        draws: row.draws,
+        losses: row.losses,
+        goalsFor: row.gf,
+        goalsAgainst: row.ga,
+        goalDiff: row.gf - row.ga,
+        goalsForPerGame: row.gfPerGame,
+        goalsAgainstPerGame: row.gaPerGame,
+        ppg: row.ppg,
+        attackIndex,
+        defenseIndex,
+      });
+    }
 
     return { byTeamId, leagueAvgGoals };
   } catch {
@@ -204,7 +310,6 @@ async function fetchLeagueStandings(league: LeagueConfig): Promise<{
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function parseTeam(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   competitor: any,
@@ -233,40 +338,100 @@ function parseTeam(
   };
 }
 
-async function fetchLeagueMatches(
+function formatDateYYYYMMDD(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}${m}${day}`;
+}
+
+function getUpcomingDateKeys(): string[] {
+  const now = new Date();
+  // Include yesterday UTC (for late-night live games like NBA) + today + next 3 days
+  return [-1, 0, 1, 2, 3].map((offset) => {
+    const d = new Date(now.getTime() + offset * 24 * 60 * 60 * 1000);
+    return formatDateYYYYMMDD(d);
+  });
+}
+
+async function fetchLeagueDayEvents(
   league: LeagueConfig,
-  dateRange: string
-): Promise<Match[]> {
-  const url = `https://site.api.espn.com/apis/site/v2/sports/${league.espnSport}/${league.espnSlug}/scoreboard?dates=${dateRange}`;
+  dateKey: string
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+): Promise<any[]> {
+  const url = `https://site.api.espn.com/apis/site/v2/sports/${league.espnSport}/${league.espnSlug}/scoreboard?dates=${dateKey}`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5500);
-
   try {
-    const [sbRes, standingsData] = await Promise.all([
-      fetch(url, {
-        signal: controller.signal,
-        next: { revalidate: 120 },
-        headers: { 'User-Agent': 'KuponAI/2.0' },
-      }),
+    const res = await fetch(url, {
+      signal: controller.signal,
+      next: { revalidate: 120 },
+      headers: { 'User-Agent': 'SahaIddaa/4.0' },
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data?.events) ? data.events : [];
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchLeagueMatches(
+  league: LeagueConfig,
+  dateKeys: string[]
+): Promise<Match[]> {
+  try {
+    const [dayResults, standingsData] = await Promise.all([
+      Promise.all(dateKeys.map((dk) => fetchLeagueDayEvents(league, dk))),
       fetchLeagueStandings(league),
     ]);
 
-    if (!sbRes.ok) return [];
-    const data = await sbRes.json();
-    const events = Array.isArray(data?.events) ? data.events : [];
+    // Deduplicate events across days and filter out stale finished matches
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const seenIds = new Set<string>();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const events: any[] = [];
+    const nowMs = Date.now();
+    const maxFutureMs = nowMs + 5 * 24 * 60 * 60 * 1000;
+
+    for (const dayEvents of dayResults) {
+      for (const ev of dayEvents) {
+        const evId = String(ev?.id ?? '');
+        if (!evId || seenIds.has(evId)) continue;
+        seenIds.add(evId);
+
+        const state = ev?.status?.type?.state;
+        // Skip finished matches from previous days/weeks so only actionable live & upcoming appear
+        if (state === 'post') continue;
+
+        const evMs = ev?.date ? new Date(ev.date).getTime() : nowMs;
+        if (state === 'pre' && (evMs < nowMs - 4 * 3600_000 || evMs > maxFutureMs)) {
+          continue;
+        }
+        events.push(ev);
+      }
+    }
+
+    const leagueSpotlightBonus =
+      league.priority <= 3 ? 6 : league.priority <= 6 ? 3 : 0;
 
     const matches: Match[] = [];
     for (const ev of events) {
       const comp = ev?.competitions?.[0];
-      if (!comp || !Array.isArray(comp.competitors) || comp.competitors.length < 2)
+      if (
+        !comp ||
+        !Array.isArray(comp.competitors) ||
+        comp.competitors.length < 2
+      ) {
         continue;
+      }
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const homeComp =
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         comp.competitors.find((c: any) => c.homeAway === 'home') ??
         comp.competitors[0];
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const awayComp =
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         comp.competitors.find((c: any) => c.homeAway === 'away') ??
@@ -292,6 +457,11 @@ async function fetchLeagueMatches(
             )
           : analyzeBasketballMatch(homeTeam, awayTeam, rawOdds);
 
+      analysis.spotlightScore = Math.min(
+        99,
+        analysis.spotlightScore + leagueSpotlightBonus
+      );
+
       matches.push({
         id: `${league.id}-${ev.id}`,
         espnEventId: String(ev.id),
@@ -299,7 +469,9 @@ async function fetchLeagueMatches(
         espnSlug: league.espnSlug,
         leagueId: league.id,
         leagueName: league.name,
-        leagueFlag: league.flag,
+        leagueShortName: league.shortName,
+        countryCode: league.countryCode,
+        leaguePriority: league.priority,
         sport: league.sport,
         date: ev.date ?? new Date().toISOString(),
         status,
@@ -307,9 +479,13 @@ async function fetchLeagueMatches(
         homeTeam,
         awayTeam,
         homeScore:
-          status !== 'upcoming' ? parseInt(homeComp?.score ?? '0', 10) : undefined,
+          status !== 'upcoming'
+            ? parseInt(homeComp?.score ?? '0', 10)
+            : undefined,
         awayScore:
-          status !== 'upcoming' ? parseInt(awayComp?.score ?? '0', 10) : undefined,
+          status !== 'upcoming'
+            ? parseInt(awayComp?.score ?? '0', 10)
+            : undefined,
         odds,
         analysis,
       });
@@ -317,8 +493,6 @@ async function fetchLeagueMatches(
     return matches;
   } catch {
     return [];
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -327,6 +501,9 @@ function buildFallbackMatches(): Match[] {
   const makeDate = (hoursAhead: number) =>
     new Date(now.getTime() + hoursAhead * 3600 * 1000).toISOString();
 
+  const superLig = LEAGUES[0];
+  const premierLig = LEAGUES[2];
+
   const samples: Array<{
     league: LeagueConfig;
     hoursAhead: number;
@@ -334,7 +511,7 @@ function buildFallbackMatches(): Match[] {
     away: TeamInfo;
   }> = [
     {
-      league: LEAGUES[0],
+      league: superLig,
       hoursAhead: 4,
       home: {
         id: 'gs',
@@ -357,6 +534,8 @@ function buildFallbackMatches(): Match[] {
           goalsForPerGame: 2.63,
           goalsAgainstPerGame: 0.88,
           ppg: 2.56,
+          attackIndex: 185,
+          defenseIndex: 161,
         },
       },
       away: {
@@ -380,11 +559,13 @@ function buildFallbackMatches(): Match[] {
           goalsForPerGame: 1.5,
           goalsAgainstPerGame: 1.31,
           ppg: 1.56,
+          attackIndex: 106,
+          defenseIndex: 108,
         },
       },
     },
     {
-      league: LEAGUES[1],
+      league: premierLig,
       hoursAhead: 6,
       home: {
         id: 'ars',
@@ -407,6 +588,8 @@ function buildFallbackMatches(): Match[] {
           goalsForPerGame: 1.75,
           goalsAgainstPerGame: 0.88,
           ppg: 2.31,
+          attackIndex: 127,
+          defenseIndex: 157,
         },
       },
       away: {
@@ -430,6 +613,8 @@ function buildFallbackMatches(): Match[] {
           goalsForPerGame: 2.06,
           goalsAgainstPerGame: 1.19,
           ppg: 2.13,
+          attackIndex: 149,
+          defenseIndex: 116,
         },
       },
     },
@@ -441,7 +626,9 @@ function buildFallbackMatches(): Match[] {
       id: `demo-${idx}`,
       leagueId: s.league.id,
       leagueName: s.league.name,
-      leagueFlag: s.league.flag,
+      leagueShortName: s.league.shortName,
+      countryCode: s.league.countryCode,
+      leaguePriority: s.league.priority,
       sport: s.league.sport,
       date: makeDate(s.hoursAhead),
       status: 'upcoming',
@@ -459,12 +646,9 @@ export async function fetchAllMatches(): Promise<{
   source: 'live-espn' | 'fallback';
   fetchedAt: string;
 }> {
-  const start = new Date();
-  const end = new Date(start.getTime() + 3 * 24 * 60 * 60 * 1000);
-  const dateRange = `${formatDateYYYYMMDD(start)}-${formatDateYYYYMMDD(end)}`;
-
+  const dateKeys = getUpcomingDateKeys();
   const results = await Promise.allSettled(
-    LEAGUES.map((league) => fetchLeagueMatches(league, dateRange))
+    LEAGUES.map((league) => fetchLeagueMatches(league, dateKeys))
   );
 
   let matches: Match[] = [];
@@ -476,9 +660,12 @@ export async function fetchAllMatches(): Promise<{
 
   const order = { live: 0, upcoming: 1, finished: 2 };
   matches.sort((a, b) => {
-    if (order[a.status] !== order[b.status])
+    if (order[a.status] !== order[b.status]) {
       return order[a.status] - order[b.status];
-    return new Date(a.date).getTime() - new Date(b.date).getTime();
+    }
+    const timeDiff = new Date(a.date).getTime() - new Date(b.date).getTime();
+    if (Math.abs(timeDiff) > 60_000) return timeDiff;
+    return a.leaguePriority - b.leaguePriority;
   });
 
   if (matches.length === 0) {
@@ -499,10 +686,16 @@ export async function fetchAllMatches(): Promise<{
 /**
  * Parse team's last 5 games from ESPN summary endpoint
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function parseRecentProfile(teamEntry: any, teamId: string, seasonPpg?: number): TeamRecentProfile {
+function parseRecentProfile(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const rawEvents: any[] = Array.isArray(teamEntry?.events) ? teamEntry.events : [];
+  teamEntry: any,
+  teamId: string,
+  seasonPpg?: number
+): TeamRecentProfile {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rawEvents: any[] = Array.isArray(teamEntry?.events)
+    ? teamEntry.events
+    : [];
   const games: RecentGame[] = [];
 
   for (const ev of rawEvents.slice(0, 5)) {
@@ -513,11 +706,16 @@ function parseRecentProfile(teamEntry: any, teamId: string, seasonPpg?: number):
     const ga = isHome ? aScore : hScore;
     const resChar = (ev.gameResult || '').toUpperCase();
     const result: 'G' | 'B' | 'M' =
-      resChar === 'W' || gf > ga ? 'G' : resChar === 'D' || gf === ga ? 'B' : 'M';
+      resChar === 'W' || gf > ga
+        ? 'G'
+        : resChar === 'D' || gf === ga
+        ? 'B'
+        : 'M';
 
     games.push({
       date: ev.gameDate ?? '',
-      opponent: ev.opponent?.displayName ?? ev.opponent?.shortDisplayName ?? 'Rakip',
+      opponent:
+        ev.opponent?.displayName ?? ev.opponent?.shortDisplayName ?? 'Rakip',
       atVs: ev.atVs ?? (isHome ? 'vs' : '@'),
       score: `${hScore}-${aScore}`,
       goalsFor: gf,
@@ -533,8 +731,13 @@ function parseRecentProfile(teamEntry: any, teamId: string, seasonPpg?: number):
   const over25Count = games.filter((g) => g.goalsFor + g.goalsAgainst >= 3).length;
   const bttsCount = games.filter((g) => g.goalsFor >= 1 && g.goalsAgainst >= 1).length;
   const csCount = games.filter((g) => g.goalsAgainst === 0).length;
-  const pts = games.reduce((s, g) => s + (g.result === 'G' ? 3 : g.result === 'B' ? 1 : 0), 0);
-  const recentPpg = games.length ? Math.round((pts / games.length) * 100) / 100 : 1.3;
+  const pts = games.reduce(
+    (s, g) => s + (g.result === 'G' ? 3 : g.result === 'B' ? 1 : 0),
+    0
+  );
+  const recentPpg = games.length
+    ? Math.round((pts / games.length) * 100) / 100
+    : 1.3;
 
   let trend: TeamRecentProfile['trend'] = 'Stabil';
   if (seasonPpg !== undefined && games.length >= 3) {
@@ -558,8 +761,107 @@ function parseRecentProfile(teamEntry: any, teamId: string, seasonPpg?: number):
   };
 }
 
+function translateLeaderCategory(raw: string): string {
+  const key = raw.toLowerCase();
+  if (key.includes('goal')) return 'Gol Lideri';
+  if (key.includes('assist')) return 'Asist Lideri';
+  if (key.includes('point')) return 'Sayı Lideri';
+  if (key.includes('rebound')) return 'Ribaund Lideri';
+  if (key.includes('save')) return 'Kurtarış';
+  if (key.includes('shot')) return 'Şut Lideri';
+  return raw;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function parseLeaders(data: any): MatchLeaderItem[] {
+  const results: MatchLeaderItem[] = [];
+  const rawBlocks = Array.isArray(data?.leaders) ? data.leaders : [];
+
+  for (const block of rawBlocks) {
+    if (results.length >= 4) break;
+    const teamName =
+      block?.team?.shortDisplayName ??
+      block?.team?.displayName ??
+      block?.team?.abbreviation ??
+      '';
+    const categories = Array.isArray(block?.leaders) ? block.leaders : [];
+
+    for (const cat of categories) {
+      if (results.length >= 4) break;
+      const catLabel = translateLeaderCategory(
+        String(cat?.displayName ?? cat?.shortDisplayName ?? cat?.name ?? 'İstatistik')
+      );
+      const topEntry = Array.isArray(cat?.leaders) ? cat.leaders[0] : cat;
+      const playerName =
+        topEntry?.athlete?.displayName ??
+        topEntry?.athlete?.shortName ??
+        topEntry?.athlete?.fullName;
+      const statValue =
+        topEntry?.displayValue ??
+        (topEntry?.value !== undefined ? String(topEntry.value) : '');
+
+      if (playerName && statValue) {
+        results.push({
+          teamName: teamName || topEntry?.team?.shortDisplayName || 'Takım',
+          category: catLabel,
+          playerName: String(playerName),
+          statValue: String(statValue),
+        });
+      }
+    }
+  }
+
+  return results.slice(0, 4);
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function parseNews(data: any): MatchNewsItem[] {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const candidates: any[] = [];
+  if (Array.isArray(data?.news?.articles)) {
+    candidates.push(...data.news.articles);
+  }
+  if (data?.article && typeof data.article === 'object') {
+    candidates.push(data.article);
+  }
+
+  const seen = new Set<string>();
+  const items: MatchNewsItem[] = [];
+
+  for (const art of candidates) {
+    if (items.length >= 4) break;
+    const headline = typeof art?.headline === 'string' ? art.headline.trim() : '';
+    if (!headline || seen.has(headline)) continue;
+    seen.add(headline);
+
+    const description =
+      typeof art?.description === 'string' && art.description.trim()
+        ? art.description.trim()
+        : undefined;
+    const url =
+      art?.links?.web?.href ??
+      art?.links?.web?.short?.href ??
+      (typeof art?.url === 'string' ? art.url : undefined);
+    const published =
+      typeof art?.published === 'string'
+        ? art.published
+        : typeof art?.lastModified === 'string'
+        ? art.lastModified
+        : undefined;
+
+    items.push({
+      headline,
+      description,
+      url,
+      published,
+    });
+  }
+
+  return items;
+}
+
 /**
- * Fetch full Pro Match Detail (Last 5 real scores, H2H history, venue, sharp alerts)
+ * Fetch full Pro Match Detail (Last 5 real scores, H2H history, venue, attendance, leaders, news, sharp alerts)
  */
 export async function fetchMatchDeepReport(params: {
   espnSport: 'soccer' | 'basketball';
@@ -580,13 +882,15 @@ export async function fetchMatchDeepReport(params: {
     const res = await fetch(url, {
       signal: controller.signal,
       next: { revalidate: 300 },
-      headers: { 'User-Agent': 'KuponAI/2.0' },
+      headers: { 'User-Agent': 'KuponAI/3.0' },
     });
     if (!res.ok) throw new Error('ESPN summary failed');
     const data = await res.json();
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const lastFiveArr: any[] = Array.isArray(data?.lastFiveGames) ? data.lastFiveGames : [];
+    const lastFiveArr: any[] = Array.isArray(data?.lastFiveGames)
+      ? data.lastFiveGames
+      : [];
     const homeEntry =
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       lastFiveArr.find((x: any) => String(x?.team?.id) === String(params.homeTeamId)) ??
@@ -596,12 +900,21 @@ export async function fetchMatchDeepReport(params: {
       lastFiveArr.find((x: any) => String(x?.team?.id) === String(params.awayTeamId)) ??
       lastFiveArr[1];
 
-    const homeRecent = parseRecentProfile(homeEntry, params.homeTeamId, params.homeSeasonPpg);
-    const awayRecent = parseRecentProfile(awayEntry, params.awayTeamId, params.awaySeasonPpg);
+    const homeRecent = parseRecentProfile(
+      homeEntry,
+      params.homeTeamId,
+      params.homeSeasonPpg
+    );
+    const awayRecent = parseRecentProfile(
+      awayEntry,
+      params.awayTeamId,
+      params.awaySeasonPpg
+    );
 
     // Parse H2H (seasonseries)
     const series = data?.seasonseries?.[0];
-    const h2hSummary = series?.summary ?? 'Yakın dönem kafa kafaya verisi sınırlı.';
+    const h2hSummary =
+      series?.summary ?? 'Yakın dönem kafa kafaya verisi sınırlı.';
     const h2hGames: H2HMatch[] = [];
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     for (const ev of (series?.events ?? []).slice(0, 5)) {
@@ -626,13 +939,15 @@ export async function fetchMatchDeepReport(params: {
     const h2hAvgGoals =
       h2hGames.length > 0
         ? Math.round(
-            (h2hGames.reduce((a, b) => a + b.totalGoals, 0) / h2hGames.length) * 100
+            (h2hGames.reduce((a, b) => a + b.totalGoals, 0) / h2hGames.length) *
+              100
           ) / 100
         : undefined;
     const h2hOver25Rate =
       h2hGames.length > 0
         ? Math.round(
-            (h2hGames.filter((g) => g.totalGoals >= 3).length / h2hGames.length) * 100
+            (h2hGames.filter((g) => g.totalGoals >= 3).length / h2hGames.length) *
+              100
           )
         : undefined;
     const h2hBttsRate =
@@ -642,63 +957,84 @@ export async function fetchMatchDeepReport(params: {
           )
         : undefined;
 
-    // Build Sharp Alerts & Pro Verdict from real numbers
+    const leaders = parseLeaders(data);
+    const news = parseNews(data);
+    const rawAttendance = data?.gameInfo?.attendance;
+    const attendance =
+      typeof rawAttendance === 'number' && rawAttendance > 0
+        ? rawAttendance
+        : undefined;
+
+    // Analytical Turkish sharp signals (no emojis)
     const sharpAlerts: string[] = [];
     const proVerdict: string[] = [];
 
     if (homeRecent.games.length >= 3 && awayRecent.games.length >= 3) {
-      const combinedOver25 = Math.round((homeRecent.over25Rate + awayRecent.over25Rate) / 2);
-      const combinedBtts = Math.round((homeRecent.bttsRate + awayRecent.bttsRate) / 2);
+      const combinedOver25 = Math.round(
+        (homeRecent.over25Rate + awayRecent.over25Rate) / 2
+      );
+      const combinedBtts = Math.round(
+        (homeRecent.bttsRate + awayRecent.bttsRate) / 2
+      );
 
       if (combinedOver25 >= 70) {
         sharpAlerts.push(
-          `🔥 Gol Yağmuru Sinyali: İki takımın son 5 maçlık 2.5 Üst ortalaması %${combinedOver25}!`
+          `Yüksek Gol Sinyali: İki takımın son 5 maçlık 2.5 Üst ortalaması %${combinedOver25} seviyesinde.`
         );
       } else if (combinedOver25 <= 30) {
         sharpAlerts.push(
-          `🧱 Kapalı Kutu Sinyali: Son 5 maçlarda iki takımın 2.5 Üst oranı sadece %${combinedOver25} — 2.5 Alt çok güçlü.`
+          `Düşük Skor Sinyali: Son 5 maçlarda iki takımın 2.5 Üst oranı yalnızca %${combinedOver25}; 2.5 Alt profili güçlü.`
         );
       }
 
       if (combinedBtts >= 70) {
         sharpAlerts.push(
-          `🎯 KG Var Trendi: İki ekibin son 5 maçında karşılıklı gol oranı %${combinedBtts}.`
+          `Karşılıklı Gol Trendi: İki ekibin son 5 maçında KG Var gerçekleşme oranı %${combinedBtts}.`
         );
       }
 
       if (homeRecent.trend === 'Yükselişte' && awayRecent.trend === 'Düşüşte') {
         sharpAlerts.push(
-          `📈 Zıt Momentum: ${params.homeName} son 5 maçta çıkışta (${homeRecent.recentPpg} puan/maç), ${params.awayName} düşüşte (${awayRecent.recentPpg} puan/maç).`
+          `Zıt Momentum: ${params.homeName} son 5 maçta çıkışta (${homeRecent.recentPpg} p/m), ${params.awayName} düşüşte (${awayRecent.recentPpg} p/m).`
         );
-      } else if (awayRecent.trend === 'Yükselişte' && homeRecent.trend === 'Düşüşte') {
+      } else if (
+        awayRecent.trend === 'Yükselişte' &&
+        homeRecent.trend === 'Düşüşte'
+      ) {
         sharpAlerts.push(
-          `⚡ Sürpriz Momentum: ${params.awayName} son 5 maçta formda (${awayRecent.recentPpg} p/m), ev sahibi ${params.homeName} gerilemede (${homeRecent.recentPpg} p/m).`
+          `Deplasman Momentumu: ${params.awayName} son 5 maçta formda (${awayRecent.recentPpg} p/m), ev sahibi ${params.homeName} gerilemede (${homeRecent.recentPpg} p/m).`
         );
       }
 
       proVerdict.push(
-        `${params.homeName} son 5 maçında maç başı ${homeRecent.avgGoalsFor} gol atıp ${homeRecent.avgGoalsAgainst} gol yedi (2.5 Üst: %${homeRecent.over25Rate}, KG Var: %${homeRecent.bttsRate}).`
+        `${params.homeName} son 5 maçında maç başı ${homeRecent.avgGoalsFor} gol atıp ${homeRecent.avgGoalsAgainst} gol yedi (2.5 Üst: %${homeRecent.over25Rate}, KG Var: %${homeRecent.bttsRate}, Gol Yememe: %${homeRecent.cleanSheetRate}).`
       );
       proVerdict.push(
-        `${params.awayName} son 5 maçında maç başı ${awayRecent.avgGoalsFor} gol atıp ${awayRecent.avgGoalsAgainst} gol yedi (2.5 Üst: %${awayRecent.over25Rate}, KG Var: %${awayRecent.bttsRate}).`
+        `${params.awayName} son 5 maçında maç başı ${awayRecent.avgGoalsFor} gol atıp ${awayRecent.avgGoalsAgainst} gol yedi (2.5 Üst: %${awayRecent.over25Rate}, KG Var: %${awayRecent.bttsRate}, Gol Yememe: %${awayRecent.cleanSheetRate}).`
       );
     }
 
     if (h2hGames.length >= 2 && h2hAvgGoals !== undefined) {
       proVerdict.push(
-        `Aralarındaki son ${h2hGames.length} maçta ortalama ${h2hAvgGoals} gol çıktı (2.5 Üst: %${h2hOver25Rate}, KG Var: %${h2hBttsRate}).`
+        `Aralarındaki son ${h2hGames.length} maçta ortalama ${h2hAvgGoals} gol üretildi (2.5 Üst: %${h2hOver25Rate}, KG Var: %${h2hBttsRate}).`
       );
+      if (h2hGames.length >= 3 && (h2hOver25Rate ?? 0) >= 75) {
+        sharpAlerts.push(
+          `H2H Gol Eğilimi: Aralarındaki son ${h2hGames.length} maçın %${h2hOver25Rate} oranında 2.5 Üst tamamlandı.`
+        );
+      }
     }
 
     if (proVerdict.length === 0) {
       proVerdict.push(
-        'Bu eşleşme için detaylı son 5 maç verisi sınırlı; sezonluk Dixon-Coles gol modeline göre hareket etmek daha güvenli.'
+        'Bu eşleşme için detaylı son 5 maç verisi sınırlı; sezonluk Dixon-Coles gol projeksiyonu temel referans alınmalıdır.'
       );
     }
 
     return {
       venue: data?.gameInfo?.venue?.fullName,
       city: data?.gameInfo?.venue?.address?.city,
+      attendance,
       homeRecent,
       awayRecent,
       h2hSummary,
@@ -706,6 +1042,8 @@ export async function fetchMatchDeepReport(params: {
       h2hAvgGoals,
       h2hOver25Rate,
       h2hBttsRate,
+      leaders,
+      news,
       proVerdict,
       sharpAlerts,
     };
@@ -725,7 +1063,11 @@ export async function fetchMatchDeepReport(params: {
       awayRecent: empty,
       h2hSummary: 'Detay verisi alınamadı.',
       h2hGames: [],
-      proVerdict: ['Detaylı maç geçmişi şu an çekilemedi; sezonluk model verileri geçerlidir.'],
+      leaders: [],
+      news: [],
+      proVerdict: [
+        'Detaylı maç geçmişi şu an çekilemedi; sezonluk model verileri geçerlidir.',
+      ],
       sharpAlerts: [],
     };
   } finally {

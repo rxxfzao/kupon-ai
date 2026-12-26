@@ -31,8 +31,10 @@ export async function POST(req: NextRequest) {
       awayTeamId: String(awayTeamId ?? ''),
       homeName: String(homeName ?? 'Ev Sahibi'),
       awayName: String(awayName ?? 'Deplasman'),
-      homeSeasonPpg: typeof homeSeasonPpg === 'number' ? homeSeasonPpg : undefined,
-      awaySeasonPpg: typeof awaySeasonPpg === 'number' ? awaySeasonPpg : undefined,
+      homeSeasonPpg:
+        typeof homeSeasonPpg === 'number' ? homeSeasonPpg : undefined,
+      awaySeasonPpg:
+        typeof awaySeasonPpg === 'number' ? awaySeasonPpg : undefined,
     });
 
     return NextResponse.json(report);

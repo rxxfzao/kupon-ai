@@ -6,8 +6,9 @@ export interface LeagueConfig {
   espnSlug: string;
   name: string;
   shortName: string;
-  flag: string;
+  countryCode: string; // e.g. 'TR', 'EN', 'ES', 'EU', 'US'
   sport: SportType;
+  priority: number; // lower = shown higher in bulletin
 }
 
 export interface TeamStandingStats {
@@ -24,6 +25,8 @@ export interface TeamStandingStats {
   goalsForPerGame: number;
   goalsAgainstPerGame: number;
   ppg: number;
+  attackIndex: number; // 100 = league average
+  defenseIndex: number; // 100 = league average (>100 = better defense / fewer conceded)
 }
 
 export interface TeamInfo {
@@ -39,7 +42,7 @@ export interface TeamInfo {
 
 export interface MatchOdds {
   home: number;
-  draw?: number; // undefined for basketball
+  draw?: number;
   away: number;
   over15?: number;
   over25?: number;
@@ -47,29 +50,32 @@ export interface MatchOdds {
   over35?: number;
   bttsYes?: number;
   bttsNo?: number;
-  totalLine?: number; // e.g. 224.5 for NBA
+  totalLine?: number;
   isEstimated: boolean;
 }
 
 export interface ScoreProb {
   score: string;
+  home: number;
+  away: number;
   probability: number; // 0..100
 }
 
 export interface MarketRow {
   market: string;
+  category: 'taraf' | 'gol' | 'ozel';
   odds: number;
   probability: number; // 0..100
   fairOdds: number;
   valueEdge: number; // %
-  kellyUnit: number; // 0..10 recommended unit
+  kellyUnit: number; // 1..10
 }
 
 export interface AIPick {
   market: string;
   odds: number;
   probability: number; // 0..100
-  valueEdge: number; // percentage edge e.g. +8.4
+  valueEdge: number; // %
   kellyUnit: number; // 1..10
   confidence: 'Banko' | 'Güçlü' | 'Değerli' | 'Sürpriz';
   reason: string;
@@ -83,6 +89,8 @@ export interface MatchAnalysis {
   riskWarning: string;
   predictedScore: string;
   topScores: ScoreProb[];
+  /** 5x5 matrix [homeGoals 0..4][awayGoals 0..4] in % (0..100) */
+  scoreMatrix: number[][];
   marketTable: MarketRow[];
   homeWinProb: number;
   drawProb: number;
@@ -91,12 +99,15 @@ export interface MatchAnalysis {
   over25Prob?: number;
   over35Prob?: number;
   bttsProb?: number;
+  firstHalfOver05Prob?: number;
   expectedHomeGoals?: number;
   expectedAwayGoals?: number;
   bestPick: AIPick;
   alternativePicks: AIPick[];
   riskLevel: 'Düşük' | 'Orta' | 'Yüksek';
-  dataQuality: 'Pro (Gerçek Lig İstatistiği)' | 'Standart (Form Bazlı)';
+  dataQuality: 'Pro' | 'Standart';
+  /** 0..100 overall interest / edge rating for spotlighting matches */
+  spotlightScore: number;
 }
 
 export interface Match {
@@ -106,7 +117,9 @@ export interface Match {
   espnSlug?: string;
   leagueId: string;
   leagueName: string;
-  leagueFlag: string;
+  leagueShortName: string;
+  countryCode: string;
+  leaguePriority: number;
   sport: SportType;
   date: string; // ISO string
   status: 'upcoming' | 'live' | 'finished';
@@ -122,7 +135,7 @@ export interface Match {
 export interface RecentGame {
   date: string;
   opponent: string;
-  atVs: string; // 'vs' or '@'
+  atVs: string;
   score: string;
   goalsFor: number;
   goalsAgainst: number;
@@ -149,9 +162,24 @@ export interface H2HMatch {
   btts: boolean;
 }
 
+export interface MatchLeaderItem {
+  teamName: string;
+  category: string;
+  playerName: string;
+  statValue: string;
+}
+
+export interface MatchNewsItem {
+  headline: string;
+  description?: string;
+  url?: string;
+  published?: string;
+}
+
 export interface DeepMatchReport {
   venue?: string;
   city?: string;
+  attendance?: number;
   homeRecent: TeamRecentProfile;
   awayRecent: TeamRecentProfile;
   h2hSummary: string;
@@ -159,21 +187,51 @@ export interface DeepMatchReport {
   h2hAvgGoals?: number;
   h2hOver25Rate?: number;
   h2hBttsRate?: number;
+  leaders: MatchLeaderItem[];
+  news: MatchNewsItem[];
   proVerdict: string[];
   sharpAlerts: string[];
+}
+
+export interface StructuredAIComment {
+  engine: string;
+  warning?: string;
+  scenario: string;
+  primaryPick: string;
+  contrarianPick: string;
+  trapWarning: string;
+  verdictBadge: string;
 }
 
 export interface CouponSelection {
   matchId: string;
   matchName: string;
   leagueName: string;
-  leagueFlag: string;
+  countryCode: string;
   sport: SportType;
   market: string;
   odds: number;
   probability: number;
   confidence: AIPick['confidence'];
   matchDate: string;
+  isCustomOdd?: boolean;
+}
+
+export interface SystemBetBreakdown {
+  systemLabel: string; // e.g. "Sistem 3/4"
+  comboCount: number;
+  stakePerCombo: number;
+  minReturnIfOneMisses: number;
+  maxReturnIfAllHit: number;
+  probAtLeastNMinus1: number; // 0..100
+}
+
+export interface CouponSimulationResult {
+  iterations: number;
+  hitProbability: number; // 0..100
+  expectedValueTL: number;
+  expectedRoiPct: number;
+  systemBreakdown: SystemBetBreakdown | null;
 }
 
 export interface CouponAnalysisResult {
@@ -182,21 +240,35 @@ export interface CouponAnalysisResult {
   potentialPayout: number;
   combinedProbability: number;
   riskScore: number; // 0..100
-  riskLabel: 'Sağlam Kupon' | 'Dengeli Kupon' | 'Riskli Kupon' | 'Bomba / Sürpriz';
+  riskLabel: 'Sağlam' | 'Dengeli' | 'Riskli' | 'Sürpriz';
   verdict: string;
   weakestLink: {
     matchName: string;
     market: string;
     odds: number;
+    probability: number;
     reason: string;
   } | null;
   suggestions: string[];
+  simulation: CouponSimulationResult;
   whatsappText: string;
+}
+
+export interface CustomValueResult {
+  customOdds: number;
+  fairOdds: number;
+  modelProb: number;
+  impliedProb: number;
+  valueEdgePct: number;
+  kellyPct: number;
+  kellyUnit: number;
+  verdict: 'Güçlü Değer' | 'Pozitif Değer' | 'Adil Oran' | 'Değersiz (Pas Geç)';
 }
 
 export interface SavedCoupon {
   id: string;
   name: string;
+  author: string;
   createdAt: string;
   stake: number;
   totalOdds: number;

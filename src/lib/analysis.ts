@@ -2,11 +2,14 @@ import {
   AIPick,
   CouponAnalysisResult,
   CouponSelection,
+  CouponSimulationResult,
+  CustomValueResult,
   MarketRow,
   MatchAnalysis,
   MatchOdds,
   ScoreProb,
   SportType,
+  SystemBetBreakdown,
   TeamInfo,
 } from './types';
 
@@ -23,7 +26,7 @@ function poisson(lambda: number, k: number): number {
 
 /**
  * Dixon-Coles low-score correlation adjustment (tau).
- * Standard Poisson underestimates 0-0 and 1-1 draws and overestimates 1-0 / 0-1 slightly.
+ * Corrects standard Poisson underestimation of 0-0 / 1-1 and slight overestimation of 1-0 / 0-1.
  */
 function dixonColesTau(
   x: number,
@@ -44,25 +47,28 @@ function clamp(val: number, min: number, max: number): number {
 }
 
 function roundOdds(prob: number, margin = 1.06): number {
-  const safeProb = clamp(prob, 0.04, 0.93);
+  const safeProb = clamp(prob, 0.04, 0.94);
   const raw = 1 / (safeProb * margin);
   return Math.max(1.04, Math.round(raw * 100) / 100);
 }
 
 function computeKellyUnit(prob: number, odds: number): number {
-  // Fractional Kelly (Quarter Kelly) scaled to 1..10 unit scale
   const b = odds - 1;
   if (b <= 0) return 1;
-  const f = (prob * odds - 1) / b;
-  if (f <= 0) return prob >= 0.65 ? 4 : prob >= 0.52 ? 2 : 1;
-  return clamp(Math.round(f * 25 + prob * 5), 1, 10);
+  const edge = prob * odds - 1;
+  const fullKelly = edge / b;
+  if (fullKelly <= 0) {
+    if (edge < -0.04) return 1;
+    return prob >= 0.65 ? 3 : prob >= 0.52 ? 2 : 1;
+  }
+  const quarterKelly = fullKelly * 0.25;
+  return clamp(Math.round(quarterKelly * 70 + prob * 3.5), 1, 10);
 }
 
 export function parseFormScore(form: string): number {
   if (!form || form.length === 0) return 0.5;
   const clean = form.toUpperCase().replace(/[^WDL]/g, '').slice(-5);
   if (!clean.length) return 0.5;
-  // Recency-weighted form: latest matches matter more
   let pts = 0;
   let maxPts = 0;
   clean.split('').forEach((ch, idx) => {
@@ -104,10 +110,9 @@ function seededOffset(seed: string): number {
 
 export function formatFormTurkish(form: string): string {
   if (!form) return 'Veri yok';
-  return form
-    .toUpperCase()
-    .replace(/[^WDL]/g, '')
-    .slice(-5)
+  const clean = form.toUpperCase().replace(/[^WDL]/g, '').slice(-5);
+  if (!clean.length) return 'Veri yok';
+  return clean
     .split('')
     .map((c) => (c === 'W' ? 'G' : c === 'D' ? 'B' : 'M'))
     .join('-');
@@ -117,42 +122,42 @@ function buildMotivationNote(home: TeamInfo, away: TeamInfo): string {
   const hs = home.standing;
   const as = away.standing;
   if (!hs || !as) {
-    return 'Kupa / Avrupa veya lig dışı eşleşme; rotasyon ve kadro tercihleri maçın kaderini belirler.';
+    return 'Avrupa kupası veya puan tablosu dışı eşleşme; rotasyon düzeyi ve kadro derinliği maç ritmini belirler.';
   }
 
   const notes: string[] = [];
   if (hs.rank <= 3 && as.rank <= 4) {
     notes.push(
-      `Zirve / 6 puanlık dev kapışma (${hs.rank}. vs ${as.rank}. sıra). Kontrollü başlangıç ve yüksek kart/tansiyon beklenir.`
+      `Üst sıra derbisi (${hs.rank}. vs ${as.rank}. sıra). İlk bölümde kontrollü blok savunması ve düşük riskli başlangıç beklenir.`
     );
   } else if (hs.rank <= 3) {
     notes.push(
-      `${home.shortName} şampiyonluk/zirve yarışında (${hs.rank}. sıra, ${hs.points} puan) — puan kaybına tahammülü yok.`
+      `${home.shortName} zirve yarışında (${hs.rank}. sıra, ${hs.points} puan, ${hs.ppg.toFixed(2)} p/m); iç sahada puan kaybı marjı dar.`
     );
   } else if (as.rank <= 3) {
     notes.push(
-      `${away.shortName} zirve takibinde (${as.rank}. sıra, ${as.points} puan) — deplasmanda da 3 puan için baskılı oynar.`
+      `${away.shortName} üst sıra takibinde (${as.rank}. sıra, ${as.points} puan, ${as.ppg.toFixed(2)} p/m); deplasmanda sonuç odaklı baskı kurması beklenir.`
     );
   }
 
   const relegationCutoff = Math.max(14, hs.totalTeams - 3);
   if (hs.rank >= relegationCutoff && as.rank >= relegationCutoff) {
     notes.push(
-      `Alt sıralarda ölüm-kalım maçı (${hs.rank}. vs ${as.rank}. sıra). Beraberlik korkusu tempoyu etkileyebilir.`
+      `Düşme hattı doğrudan eşleşmesi (${hs.rank}. vs ${as.rank}. sıra). Savunma önceliği oyun temposunu sınırlayabilir.`
     );
   } else if (hs.rank >= relegationCutoff) {
     notes.push(
-      `${home.shortName} düşme hattında (${hs.rank}. sıra) — evinde dirençli ve sert savunma kurgusu beklenir.`
+      `${home.shortName} alt sıralardan çıkış arayışında (${hs.rank}. sıra); kendi sahasında temaslı ve kompakt savunma beklenir.`
     );
   } else if (as.rank >= relegationCutoff) {
     notes.push(
-      `${away.shortName} düşme hattından kurtulma mücadelesinde (${as.rank}. sıra) — kapanıp kontraya çıkabilir.`
+      `${away.shortName} düşme hattı baskısında (${as.rank}. sıra); düşük blok ve geçiş hücumu planı öne çıkar.`
     );
   }
 
   if (notes.length === 0) {
     notes.push(
-      `Lig sıralaması: ${home.shortName} ${hs.rank}. (${hs.points}p) — ${away.shortName} ${as.rank}. (${as.points}p). Orta/üst sıra pozisyon mücadelesi.`
+      `Puan tablosu dengesi: ${home.shortName} ${hs.rank}. (${hs.points}p) — ${away.shortName} ${as.rank}. (${as.points}p). Pozisyon koruma odaklı karşılaşma.`
     );
   }
   return notes.join(' ');
@@ -181,25 +186,47 @@ export function analyzeFootballMatch(
     const as = away.standing;
     const avg = Math.max(1.05, leagueAvgGoalsPerTeam);
 
-    // Real attack & defense ratings relative to league average
-    const homeAttack = hs.goalsForPerGame / avg;
-    const homeDefense = hs.goalsAgainstPerGame / avg;
-    const awayAttack = as.goalsForPerGame / avg;
-    const awayDefense = as.goalsAgainstPerGame / avg;
+    // Combine attackIndex / defenseIndex with goals per game relative to league average
+    const homeAttackRaw =
+      hs.attackIndex > 0 ? hs.attackIndex / 100 : hs.goalsForPerGame / avg;
+    const awayAttackRaw =
+      as.attackIndex > 0 ? as.attackIndex / 100 : as.goalsForPerGame / avg;
 
-    // Form momentum multiplier (0.88 .. 1.12)
-    const homeMomentum = 0.88 + homeForm * 0.24;
-    const awayMomentum = 0.88 + awayForm * 0.24;
+    // defenseIndex > 100 means stronger defense (fewer goals conceded), so weakness = 100 / defenseIndex
+    const homeDefWeakness =
+      as.goalsForPerGame >= 0 && hs.defenseIndex > 0
+        ? clamp(100 / hs.defenseIndex, 0.45, 1.95)
+        : clamp(hs.goalsAgainstPerGame / avg, 0.45, 1.95);
+    const awayDefWeakness =
+      hs.goalsForPerGame >= 0 && as.defenseIndex > 0
+        ? clamp(100 / as.defenseIndex, 0.45, 1.95)
+        : clamp(as.goalsAgainstPerGame / avg, 0.45, 1.95);
 
-    // Home field advantage (~1.13x attack, ~0.91x conceded)
+    const homeAttack = clamp(
+      homeAttackRaw * 0.65 + (hs.goalsForPerGame / avg) * 0.35,
+      0.45,
+      2.15
+    );
+    const awayAttack = clamp(
+      awayAttackRaw * 0.65 + (as.goalsForPerGame / avg) * 0.35,
+      0.45,
+      2.15
+    );
+
+    // Subtle PPG strength anchor + recency-weighted form momentum
+    const ppgDelta = clamp((hs.ppg - as.ppg) * 0.045, -0.1, 0.1);
+    const homeMomentum = 0.89 + homeForm * 0.22;
+    const awayMomentum = 0.89 + awayForm * 0.22;
+
+    // Home field adjustment (~1.12x attack, ~0.91x away attack)
     lambdaHome = clamp(
-      avg * homeAttack * awayDefense * 1.13 * homeMomentum,
-      0.38,
+      avg * homeAttack * awayDefWeakness * 1.12 * homeMomentum * (1 + ppgDelta),
+      0.36,
       3.35
     );
     lambdaAway = clamp(
-      avg * awayAttack * homeDefense * 0.91 * awayMomentum,
-      0.32,
+      avg * awayAttack * homeDefWeakness * 0.91 * awayMomentum * (1 - ppgDelta),
+      0.3,
       2.85
     );
   } else {
@@ -242,21 +269,41 @@ export function analyzeFootballMatch(
   let over35Prob = 0;
   let bttsProb = 0;
   let totalMatrixProb = 0;
-  const scoreList: ScoreProb[] = [];
+
+  const rawProbs: Array<{ home: number; away: number; rawP: number }> = [];
 
   for (let h = 0; h <= 6; h++) {
     for (let a = 0; a <= 6; a++) {
       const baseP = poisson(lambdaHome, h) * poisson(lambdaAway, a);
       const p = Math.max(0, baseP * dixonColesTau(h, a, lambdaHome, lambdaAway));
       totalMatrixProb += p;
-      scoreList.push({ score: `${h}-${a}`, probability: p });
+      rawProbs.push({ home: h, away: a, rawP: p });
     }
   }
 
-  for (const item of scoreList) {
-    const p = item.probability / (totalMatrixProb || 1);
-    item.probability = Math.round(p * 1000) / 10;
-    const [h, a] = item.score.split('-').map(Number);
+  const scoreMatrix: number[][] = Array.from({ length: 5 }, () =>
+    Array.from({ length: 5 }, () => 0)
+  );
+  const scoreList: ScoreProb[] = [];
+  const norm = totalMatrixProb || 1;
+
+  for (const item of rawProbs) {
+    const p = item.rawP / norm;
+    const pct = Math.round(p * 1000) / 10;
+    const h = item.home;
+    const a = item.away;
+
+    if (h <= 4 && a <= 4) {
+      scoreMatrix[h][a] = pct;
+    }
+
+    scoreList.push({
+      score: `${h}-${a}`,
+      home: h,
+      away: a,
+      probability: pct,
+    });
+
     if (h > a) homeWinProb += p;
     else if (h === a) drawProb += p;
     else awayWinProb += p;
@@ -266,8 +313,15 @@ export function analyzeFootballMatch(
     if (h >= 1 && a >= 1) bttsProb += p;
   }
 
+  // First-half Over 0.5 Goals (~44% of expected full-match goals)
+  const firstHalfOver05ProbRaw = clamp(
+    1 - Math.exp(-0.44 * (lambdaHome + lambdaAway)),
+    0.3,
+    0.94
+  );
+
   scoreList.sort((a, b) => b.probability - a.probability);
-  const topScores = scoreList.slice(0, 4);
+  const topScores = scoreList.slice(0, 5);
   const predictedScore = topScores[0]?.score ?? '1-1';
 
   const isEstimated = !(rawOdds?.home && rawOdds?.away);
@@ -275,54 +329,96 @@ export function analyzeFootballMatch(
     home: rawOdds?.home ?? roundOdds(homeWinProb, 1.06),
     draw: rawOdds?.draw ?? roundOdds(drawProb, 1.07),
     away: rawOdds?.away ?? roundOdds(awayWinProb, 1.06),
-    over15: roundOdds(over15Prob, 1.04),
+    over15: rawOdds?.over15 ?? roundOdds(over15Prob, 1.04),
     over25: rawOdds?.over25 ?? roundOdds(over25Prob, 1.05),
     under25: rawOdds?.under25 ?? roundOdds(1 - over25Prob, 1.05),
-    over35: roundOdds(over35Prob, 1.06),
+    over35: rawOdds?.over35 ?? roundOdds(over35Prob, 1.06),
     bttsYes: rawOdds?.bttsYes ?? roundOdds(bttsProb, 1.05),
     bttsNo: rawOdds?.bttsNo ?? roundOdds(1 - bttsProb, 1.05),
+    totalLine: rawOdds?.totalLine,
     isEstimated,
   };
 
-  const makeRow = (market: string, prob: number, mOdds: number): MarketRow => ({
+  const makeRow = (
+    market: string,
+    category: MarketRow['category'],
+    prob: number,
+    mOdds: number
+  ): MarketRow => ({
     market,
+    category,
     odds: mOdds,
     probability: Math.round(prob * 100),
-    fairOdds: Math.round((1 / clamp(prob, 0.05, 0.95)) * 100) / 100,
+    fairOdds: Math.round((1 / clamp(prob, 0.04, 0.96)) * 100) / 100,
     valueEdge: Math.round((prob * mOdds - 1) * 1000) / 10,
     kellyUnit: computeKellyUnit(prob, mOdds),
   });
 
   const marketTable: MarketRow[] = [
-    makeRow('MS 1', homeWinProb, odds.home),
-    makeRow('MS X', drawProb, odds.draw!),
-    makeRow('MS 2', awayWinProb, odds.away),
-    makeRow('1X Çifte Şans', homeWinProb + drawProb, roundOdds(homeWinProb + drawProb, 1.05)),
-    makeRow('X2 Çifte Şans', awayWinProb + drawProb, roundOdds(awayWinProb + drawProb, 1.05)),
-    makeRow('1.5 Üst', over15Prob, odds.over15!),
-    makeRow('2.5 Üst', over25Prob, odds.over25!),
-    makeRow('2.5 Alt', 1 - over25Prob, odds.under25!),
-    makeRow('KG Var', bttsProb, odds.bttsYes!),
-    makeRow('KG Yok', 1 - bttsProb, odds.bttsNo!),
+    makeRow('MS 1', 'taraf', homeWinProb, odds.home),
+    makeRow('MS X', 'taraf', drawProb, odds.draw!),
+    makeRow('MS 2', 'taraf', awayWinProb, odds.away),
+    makeRow(
+      '1X Çifte Şans',
+      'taraf',
+      homeWinProb + drawProb,
+      roundOdds(homeWinProb + drawProb, 1.05)
+    ),
+    makeRow(
+      'X2 Çifte Şans',
+      'taraf',
+      awayWinProb + drawProb,
+      roundOdds(awayWinProb + drawProb, 1.05)
+    ),
+    makeRow('1.5 Üst', 'gol', over15Prob, odds.over15!),
+    makeRow('2.5 Üst', 'gol', over25Prob, odds.over25!),
+    makeRow('2.5 Alt', 'gol', 1 - over25Prob, odds.under25!),
+    makeRow('3.5 Üst', 'gol', over35Prob, odds.over35!),
+    makeRow(
+      'İY 0.5 Üst',
+      'gol',
+      firstHalfOver05ProbRaw,
+      roundOdds(firstHalfOver05ProbRaw, 1.05)
+    ),
+    makeRow('KG Var', 'ozel', bttsProb, odds.bttsYes!),
+    makeRow('KG Yok', 'ozel', 1 - bttsProb, odds.bttsNo!),
   ];
+
+  const totalXg = lambdaHome + lambdaAway;
 
   const candidateReasons: Record<string, string> = {
     'MS 1': `${home.shortName} ${
       home.standing
-        ? `ligde maç başı ${home.standing.goalsForPerGame.toFixed(2)} gol atıp ${home.standing.goalsAgainstPerGame.toFixed(2)} yiyor`
-        : 'evinde güçlü bir hücum profiline sahip'
+        ? `ligde ${home.standing.goalsForPerGame.toFixed(2)} gol/maç üretip ${home.standing.goalsAgainstPerGame.toFixed(2)} gol yiyor (Hücum Endeksi: ${home.standing.attackIndex})`
+        : 'evinde daha yüksek hücum verimliliği üretiyor'
     }; xG projeksiyonu ${lambdaHome.toFixed(2)} - ${lambdaAway.toFixed(2)}.`,
-    'MS 2': `${away.shortName} deplasmanda da üstün kaliteye sahip (${lambdaAway.toFixed(2)} xG beklentisi).`,
-    '1X Çifte Şans': `${home.shortName} yenilmeme olasılığı %${Math.round((homeWinProb + drawProb) * 100)}; kombine kuponlar için güvenli kalkan.`,
-    'X2 Çifte Şans': `${away.shortName} deplasmanda kolay teslim olmuyor (%${Math.round((awayWinProb + drawProb) * 100)} yenilmeme).`,
-    '2.5 Üst': `Toplam beklenen gol ${(lambdaHome + lambdaAway).toFixed(2)} xG — iki takımın da gol yeme/atma eğilimi yüksek tempoyu destekliyor.`,
-    '2.5 Alt': `Toplam gol beklentisi sadece ${(lambdaHome + lambdaAway).toFixed(2)} xG; savunma disiplini yüksek, kısır skorlu maç adayı.`,
-    'KG Var': `Her iki taraf da 1+ gol eşiğine çok yakın (${lambdaHome.toFixed(2)} vs ${lambdaAway.toFixed(2)} xG).`,
-    'KG Yok': `En az bir takımın gol bulmakta zorlanması bekleniyor (KG Yok: %${Math.round((1 - bttsProb) * 100)}).`,
+    'MS 2': `${away.shortName} deplasmanda da skor üstünlüğü kurabilecek profilde (${lambdaAway.toFixed(2)} xG beklentisi).`,
+    '1X Çifte Şans': `${home.shortName} kaybetmeme olasılığı %${Math.round(
+      (homeWinProb + drawProb) * 100
+    )}; kombine kuponlarda varyansı düşüren tercih.`,
+    'X2 Çifte Şans': `${away.shortName} deplasmanda dirençli profil çiziyor (%${Math.round(
+      (awayWinProb + drawProb) * 100
+    )} kaybetmeme olasılığı).`,
+    '2.5 Üst': `Toplam beklenen gol ${totalXg.toFixed(2)} xG; her iki takımın hücum-savunma dengesi yüksek skorlu senaryoyu destekliyor.`,
+    '2.5 Alt': `Toplam gol beklentisi ${totalXg.toFixed(2)} xG ile sınırlı; savunma disiplini düşük skor ihtimalini öne çıkarıyor.`,
+    '3.5 Üst': `Yüksek gol projeksiyonu (${totalXg.toFixed(2)} xG) üst baremde değerli oran üretiyor.`,
+    'İY 0.5 Üst': `İlk 45 dakika gol beklentisi ${(totalXg * 0.44).toFixed(2)} xG (%${Math.round(
+      firstHalfOver05ProbRaw * 100
+    )} olasılık).`,
+    'KG Var': `İki taraf da 1+ gol eşiğine yakın (${lambdaHome.toFixed(2)} vs ${lambdaAway.toFixed(2)} xG).`,
+    'KG Yok': `En az bir ekibin skor üretmekte zorlanması bekleniyor (KG Yok: %${Math.round(
+      (1 - bttsProb) * 100
+    )}).`,
   };
 
   const pickable = marketTable
-    .filter((r) => r.market !== '1.5 Üst' && r.market !== 'MS X' && r.odds >= 1.24)
+    .filter(
+      (r) =>
+        r.market !== '1.5 Üst' &&
+        r.market !== 'MS X' &&
+        r.market !== '3.5 Üst' &&
+        r.odds >= 1.24
+    )
     .map<AIPick>((r) => {
       const confidence: AIPick['confidence'] =
         r.probability >= 64
@@ -339,18 +435,20 @@ export function analyzeFootballMatch(
         valueEdge: r.valueEdge,
         kellyUnit: r.kellyUnit,
         confidence,
-        reason: candidateReasons[r.market] ?? `${r.market} istatistiksel olarak öne çıkıyor.`,
+        reason:
+          candidateReasons[r.market] ??
+          `${r.market} istatistiksel modelde en yüksek verimliliği üretiyor.`,
       };
     });
 
   pickable.sort((a, b) => {
     const scoreA =
       a.probability * 0.78 +
-      a.valueEdge * 1.8 +
+      a.valueEdge * 1.85 +
       (a.odds >= 1.38 && a.odds <= 2.35 ? 11 : 0);
     const scoreB =
       b.probability * 0.78 +
-      b.valueEdge * 1.8 +
+      b.valueEdge * 1.85 +
       (b.odds >= 1.38 && b.odds <= 2.35 ? 11 : 0);
     return scoreB - scoreA;
   });
@@ -358,13 +456,12 @@ export function analyzeFootballMatch(
   const bestPick = pickable[0];
   const alternativePicks = pickable.slice(1, 3);
 
-  const totalXg = lambdaHome + lambdaAway;
   const tacticalNote =
     totalXg >= 2.95
-      ? `Yüksek tempolu ve geçiş oyununa açık maç profili (Toplam ${totalXg.toFixed(2)} xG). Erken gol gelirse maç 3.5 Üst bandına bile taşınabilir.`
+      ? `Yüksek tempolu ve geçiş oyununa açık profil (Toplam ${totalXg.toFixed(2)} xG). Erken gol senaryosunda skor 3.5 Üst bandına kayabilir.`
       : totalXg <= 2.2
-      ? `Düşük skorlu, taktik disiplin ve orta saha mücadelesi ağırlıklı senaryo (Toplam ${totalXg.toFixed(2)} xG). Tek gol maçı koparabilir.`
-      : `Dengeli tempo bekleniyor (${totalXg.toFixed(2)} xG). Duran toplar ve ikinci yarı değişiklikleri sonucu belirleyebilir.`;
+      ? `Düşük skorlu, taktik disiplin ve orta saha kontrolü ağırlıklı senaryo (Toplam ${totalXg.toFixed(2)} xG). Tek gol sonucu belirleyebilir.`
+      : `Dengeli tempo bekleniyor (${totalXg.toFixed(2)} xG). Duran toplar ve ikinci yarı hamleleri dengeyi bozabilir.`;
 
   const motivationNote = buildMotivationNote(home, away);
 
@@ -373,34 +470,57 @@ export function analyzeFootballMatch(
   ];
   if (home.standing && away.standing) {
     keyFactors.push(
-      `Sezon Gol Ort.: ${home.shortName} ${home.standing.goalsForPerGame.toFixed(2)} at / ${home.standing.goalsAgainstPerGame.toFixed(2)} ye • ${away.shortName} ${away.standing.goalsForPerGame.toFixed(2)} at / ${away.standing.goalsAgainstPerGame.toFixed(2)} ye`
+      `Sezon Gol Ort.: ${home.shortName} ${home.standing.goalsForPerGame.toFixed(2)} at / ${home.standing.goalsAgainstPerGame.toFixed(2)} ye (Hücum ${home.standing.attackIndex}, Savunma ${home.standing.defenseIndex}) | ${away.shortName} ${away.standing.goalsForPerGame.toFixed(2)} at / ${away.standing.goalsAgainstPerGame.toFixed(2)} ye (Hücum ${away.standing.attackIndex}, Savunma ${away.standing.defenseIndex})`
     );
     keyFactors.push(
-      `Lig Sırası: ${home.shortName} ${home.standing.rank}. (${home.standing.points}p, AV ${home.standing.goalDiff >= 0 ? '+' : ''}${home.standing.goalDiff}) vs ${away.shortName} ${away.standing.rank}. (${away.standing.points}p, AV ${away.standing.goalDiff >= 0 ? '+' : ''}${away.standing.goalDiff})`
+      `Lig Sırası: ${home.shortName} ${home.standing.rank}. (${home.standing.points}p, AV ${home.standing.goalDiff >= 0 ? '+' : ''}${home.standing.goalDiff}) — ${away.shortName} ${away.standing.rank}. (${away.standing.points}p, AV ${away.standing.goalDiff >= 0 ? '+' : ''}${away.standing.goalDiff})`
     );
   } else {
     keyFactors.push(
-      `Son 5 Form: ${home.shortName} (${formatFormTurkish(home.form)}) vs ${away.shortName} (${formatFormTurkish(away.form)})`
+      `Son 5 Form: ${home.shortName} (${formatFormTurkish(home.form)}) — ${away.shortName} (${formatFormTurkish(away.form)})`
     );
   }
   keyFactors.push(
-    `Gol Marketleri: 1.5 Üst %${Math.round(over15Prob * 100)} • 2.5 Üst %${Math.round(over25Prob * 100)} • KG Var %${Math.round(bttsProb * 100)}`
+    `Gol Olasılıkları: İY 0.5 Üst %${Math.round(firstHalfOver05ProbRaw * 100)} | 2.5 Üst %${Math.round(over25Prob * 100)} | KG Var %${Math.round(bttsProb * 100)}`
   );
 
   const diff = Math.abs(homeWinProb - awayWinProb);
   const summary =
     diff < 0.1
-      ? `${home.shortName} - ${away.shortName} denk güçlerin mücadelesi (%${Math.round(homeWinProb * 100)} vs %${Math.round(awayWinProb * 100)}). Taraf bahsinde risk yüksek; ${bestPick.market} daha rasyonel bir pozisyon.`
+      ? `${home.shortName} - ${away.shortName} dengeli güç profilleri (%${Math.round(homeWinProb * 100)} vs %${Math.round(awayWinProb * 100)}). Taraf riski yerine ${bestPick.market} daha rasyonel bir pozisyon.`
       : homeWinProb > awayWinProb
-      ? `${home.shortName} gerçek gol verileri ve iç saha katsayısıyla (%${Math.round(homeWinProb * 100)}) maçın hakimi görünüyor. Modelin en değerli tercihi: ${bestPick.market} (${bestPick.odds.toFixed(2)}).`
-      : `${away.shortName} deplasmanda olmasına rağmen hücum/savunma verimliliğiyle (%${Math.round(awayWinProb * 100)}) öne çıkıyor. ${bestPick.market} (${bestPick.odds.toFixed(2)}) güçlü değer sunuyor.`;
+      ? `${home.shortName} gol verimliliği ve iç saha katsayısıyla (%${Math.round(homeWinProb * 100)}) üstün taraf. Modelin öncelikli tercihi: ${bestPick.market} (${bestPick.odds.toFixed(2)}).`
+      : `${away.shortName} deplasman faktörüne rağmen hücum-savunma dengesinde (%${Math.round(awayWinProb * 100)}) öne çıkıyor. ${bestPick.market} (${bestPick.odds.toFixed(2)}) en verimli tercih.`;
 
   const riskWarning =
     diff < 0.1
-      ? 'Taraf dengesi çok yakın; kırmızı kart veya erken penaltı tüm senaryoyu tersine çevirebilir.'
+      ? 'Taraf olasılıkları birbirine çok yakın; erken kart veya duran top golü tüm dengeyi değiştirebilir.'
       : isEstimated
-      ? 'Büro oranları henüz açıklanmadığından piyasa modeliyle hesaplandı — kuponu onaylamadan önce İddaa oranını karşılaştır.'
-      : 'Maça 45 dk kala resmi ilk 11 ve eksik stoper/kaleci bilgisini mutlaka kontrol et.';
+      ? 'Canlı piyasa oranları henüz yayınlanmadığından adil model oranı kullanıldı; onay öncesi güncel İddaa oranını kontrol et.'
+      : 'Başlama saatinden 45 dakika önce resmi ilk 11 ve stoper/kaleci eksiklerini kontrol et.';
+
+  // Spotlight score (0..100): derbies, strong edges, tempo, data richness
+  let spotlight = 42;
+  if (home.standing && away.standing) {
+    const hr = home.standing.rank;
+    const ar = away.standing.rank;
+    if (hr <= 4 && ar <= 4) spotlight += 26;
+    else if (hr <= 6 && ar <= 6) spotlight += 17;
+    else if (hr <= 3 || ar <= 3) spotlight += 10;
+    else if (
+      hr >= Math.max(14, home.standing.totalTeams - 3) &&
+      ar >= Math.max(14, away.standing.totalTeams - 3)
+    ) {
+      spotlight += 8;
+    }
+    spotlight += 5;
+  }
+  const maxPositiveEdge = Math.max(0, ...marketTable.map((r) => r.valueEdge));
+  spotlight += Math.min(14, maxPositiveEdge * 1.6);
+  if (bestPick.probability >= 64) spotlight += 7;
+  if (totalXg >= 2.9) spotlight += 5;
+  if (!isEstimated) spotlight += 5;
+  const spotlightScore = Math.round(clamp(spotlight, 25, 99));
 
   return {
     odds,
@@ -412,6 +532,7 @@ export function analyzeFootballMatch(
       riskWarning,
       predictedScore,
       topScores,
+      scoreMatrix,
       marketTable,
       homeWinProb: Math.round(homeWinProb * 100),
       drawProb: Math.round(drawProb * 100),
@@ -420,6 +541,7 @@ export function analyzeFootballMatch(
       over25Prob: Math.round(over25Prob * 100),
       over35Prob: Math.round(over35Prob * 100),
       bttsProb: Math.round(bttsProb * 100),
+      firstHalfOver05Prob: Math.round(firstHalfOver05ProbRaw * 100),
       expectedHomeGoals: Math.round(lambdaHome * 100) / 100,
       expectedAwayGoals: Math.round(lambdaAway * 100) / 100,
       bestPick,
@@ -430,9 +552,8 @@ export function analyzeFootballMatch(
           : bestPick.probability >= 50
           ? 'Orta'
           : 'Yüksek',
-      dataQuality: hasRealStandings
-        ? 'Pro (Gerçek Lig İstatistiği)'
-        : 'Standart (Form Bazlı)',
+      dataQuality: hasRealStandings ? 'Pro' : 'Standart',
+      spotlightScore,
     },
   };
 }
@@ -454,9 +575,18 @@ export function analyzeBasketballMatch(
   const awayWinProb = 1 - homeWinProb;
 
   const totalLine =
-    rawOdds?.totalLine ?? Math.round(219 + (homeRating + awayRating) * 11) + 0.5;
-  const estHomePts = Math.round(totalLine / 2 + (homeWinProb - 0.5) * 18);
+    rawOdds?.totalLine ?? Math.round(218 + (homeRating + awayRating) * 11) + 0.5;
+  const spreadMargin = (homeWinProb - 0.5) * 18;
+  const estHomePts = Math.round(totalLine / 2 + spreadMargin / 2);
   const estAwayPts = Math.round(totalLine - estHomePts);
+
+  const overProb = clamp(0.49 + ((homeRating + awayRating) - 1.0) * 0.08, 0.44, 0.58);
+  const underProb = 1 - overProb;
+
+  const favIsHome = homeWinProb >= awayWinProb;
+  const favName = favIsHome ? home.shortName : away.shortName;
+  const handicapLine = Math.max(2.5, Math.floor(Math.abs(spreadMargin) * 0.65) + 0.5);
+  const handicapProb = clamp(Math.max(homeWinProb, awayWinProb) - 0.09, 0.42, 0.72);
 
   const isEstimated = !(rawOdds?.home && rawOdds?.away);
   const odds: MatchOdds = {
@@ -466,8 +596,14 @@ export function analyzeBasketballMatch(
     isEstimated,
   };
 
-  const makeRow = (market: string, prob: number, mOdds: number): MarketRow => ({
+  const makeRow = (
+    market: string,
+    category: MarketRow['category'],
+    prob: number,
+    mOdds: number
+  ): MarketRow => ({
     market,
+    category,
     odds: mOdds,
     probability: Math.round(prob * 100),
     fairOdds: Math.round((1 / clamp(prob, 0.05, 0.95)) * 100) / 100,
@@ -476,10 +612,16 @@ export function analyzeBasketballMatch(
   });
 
   const marketTable: MarketRow[] = [
-    makeRow(`MS 1 (${home.shortName})`, homeWinProb, odds.home),
-    makeRow(`MS 2 (${away.shortName})`, awayWinProb, odds.away),
-    makeRow(`${totalLine} Üst`, 0.53, 1.85),
-    makeRow(`${totalLine} Alt`, 0.47, 1.85),
+    makeRow(`MS 1 (${home.shortName})`, 'taraf', homeWinProb, odds.home),
+    makeRow(`MS 2 (${away.shortName})`, 'taraf', awayWinProb, odds.away),
+    makeRow(`${totalLine} Üst`, 'gol', overProb, roundOdds(overProb, 1.05)),
+    makeRow(`${totalLine} Alt`, 'gol', underProb, roundOdds(underProb, 1.05)),
+    makeRow(
+      `${favName} -${handicapLine} Hnd`,
+      'ozel',
+      handicapProb,
+      roundOdds(handicapProb, 1.05)
+    ),
   ];
 
   const homePick: AIPick = {
@@ -488,8 +630,9 @@ export function analyzeBasketballMatch(
     probability: Math.round(homeWinProb * 100),
     valueEdge: marketTable[0].valueEdge,
     kellyUnit: marketTable[0].kellyUnit,
-    confidence: homeWinProb >= 0.64 ? 'Banko' : homeWinProb >= 0.54 ? 'Güçlü' : 'Değerli',
-    reason: `${home.shortName} ev sahibi avantajı ve galibiyet yüzdesiyle öne çıkıyor.`,
+    confidence:
+      homeWinProb >= 0.64 ? 'Banko' : homeWinProb >= 0.54 ? 'Güçlü' : 'Değerli',
+    reason: `${home.shortName} saha avantajı ve sezon galibiyet yüzdesiyle öne çıkıyor (${home.record || 'N/A'}).`,
   };
 
   const awayPick: AIPick = {
@@ -498,37 +641,69 @@ export function analyzeBasketballMatch(
     probability: Math.round(awayWinProb * 100),
     valueEdge: marketTable[1].valueEdge,
     kellyUnit: marketTable[1].kellyUnit,
-    confidence: awayWinProb >= 0.62 ? 'Banko' : awayWinProb >= 0.53 ? 'Güçlü' : 'Sürpriz',
-    reason: `${away.shortName} daha istikrarlı sezon derecesiyle deplasmanda favori.`,
+    confidence:
+      awayWinProb >= 0.62 ? 'Banko' : awayWinProb >= 0.53 ? 'Güçlü' : 'Sürpriz',
+    reason: `${away.shortName} daha istikrarlı sezon derecesiyle deplasmanda avantajlı (${away.record || 'N/A'}).`,
   };
 
-  const overPick: AIPick = {
-    market: `${totalLine} Üst`,
-    odds: 1.85,
-    probability: 53,
-    valueEdge: 0,
-    kellyUnit: 3,
+  const totalRow = overProb >= underProb ? marketTable[2] : marketTable[3];
+  const totalPick: AIPick = {
+    market: totalRow.market,
+    odds: totalRow.odds,
+    probability: totalRow.probability,
+    valueEdge: totalRow.valueEdge,
+    kellyUnit: totalRow.kellyUnit,
     confidence: 'Değerli',
-    reason: `Hücum temposu ${totalLine} sayı baremini aşmaya yatkın.`,
+    reason: `Tahmini tempo ${totalLine} sayı baremi civarında dengeleniyor (Projeksiyon: ${estHomePts + estAwayPts} sayı).`,
   };
 
-  const bestPick = homeWinProb >= awayWinProb ? homePick : awayPick;
-  const alternativePicks = [homeWinProb >= awayWinProb ? awayPick : homePick, overPick];
+  const bestPick = favIsHome ? homePick : awayPick;
+  const alternativePicks = [favIsHome ? awayPick : homePick, totalPick];
+
+  const topScores: ScoreProb[] = [
+    {
+      score: `${estHomePts}-${estAwayPts}`,
+      home: estHomePts,
+      away: estAwayPts,
+      probability: 18.5,
+    },
+    {
+      score: `${estHomePts + 4}-${estAwayPts - 2}`,
+      home: estHomePts + 4,
+      away: estAwayPts - 2,
+      probability: 13.2,
+    },
+    {
+      score: `${estHomePts - 3}-${estAwayPts + 3}`,
+      home: estHomePts - 3,
+      away: estAwayPts + 3,
+      probability: 11.4,
+    },
+  ];
+
+  let spotlight = 44;
+  if (homeRec >= 0.58 && awayRec >= 0.58) spotlight += 24;
+  else if (homeRec >= 0.55 || awayRec >= 0.55) spotlight += 12;
+  if (bestPick.probability >= 64) spotlight += 8;
+  if (!isEstimated) spotlight += 6;
+  const spotlightScore = Math.round(clamp(spotlight, 30, 96));
 
   return {
     odds,
     analysis: {
-      summary: `${home.name} - ${away.name} maçında ${bestPick.market} %${bestPick.probability} model olasılığıyla öne çıkıyor.`,
-      tacticalNote: `Tahmini sayı bandı ${estHomePts} - ${estAwayPts}. Toplam sayı baremi ${totalLine} civarında dengeleniyor.`,
-      motivationNote: `Sezon dereceleri: ${home.shortName} (${home.record || 'N/A'}) vs ${away.shortName} (${away.record || 'N/A'}).`,
+      summary: `${home.name} - ${away.name} karşılaşmasında ${bestPick.market} %${bestPick.probability} model olasılığıyla öncelikli tercih.`,
+      tacticalNote: `Tahmini skor bandı ${estHomePts} - ${estAwayPts}. Toplam sayı çizgisi ${totalLine} seviyesinde konumlanıyor.`,
+      motivationNote: `Sezon dereceleri: ${home.shortName} (${home.record || 'Veri yok'}) — ${away.shortName} (${away.record || 'Veri yok'}).`,
       keyFactors: [
-        `Sezon Derecesi: ${home.shortName} (${home.record || 'N/A'}) vs ${away.shortName} (${away.record || 'N/A'})`,
-        `Projeksiyon Skor: ${estHomePts} - ${estAwayPts}`,
-        `Toplam Sayı Baremi: ${totalLine}`,
+        `Sezon Derecesi: ${home.shortName} (${home.record || 'Veri yok'}) — ${away.shortName} (${away.record || 'Veri yok'})`,
+        `Skor Projeksiyonu: ${estHomePts} - ${estAwayPts} (Fark: ${Math.abs(estHomePts - estAwayPts)} sayı)`,
+        `Toplam Sayı Baremi: ${totalLine} | Handikap Eşiği: ${favName} -${handicapLine}`,
       ],
-      riskWarning: 'NBA maçlarında back-to-back (üst üste gün) yorgunluğu ve son dakika yıldız sakatlıkları sonucu doğrudan etkiler.',
+      riskWarning:
+        'NBA takviminde üst üste maç (back-to-back) yorgunluğu ve son dakika sakatlık raporları baremleri doğrudan değiştirir.',
       predictedScore: `${estHomePts}-${estAwayPts}`,
-      topScores: [{ score: `${estHomePts}-${estAwayPts}`, probability: 100 }],
+      topScores,
+      scoreMatrix: [],
       marketTable,
       homeWinProb: Math.round(homeWinProb * 100),
       drawProb: 0,
@@ -536,8 +711,154 @@ export function analyzeBasketballMatch(
       bestPick,
       alternativePicks,
       riskLevel: bestPick.probability >= 64 ? 'Düşük' : 'Orta',
-      dataQuality: 'Standart (Form Bazlı)',
+      dataQuality: home.record && away.record ? 'Pro' : 'Standart',
+      spotlightScore,
     },
+  };
+}
+
+export function calculateCustomValue(
+  modelProbPct: number,
+  customOdds: number
+): CustomValueResult {
+  const prob = clamp(modelProbPct / 100, 0.01, 0.99);
+  const safeOdds = Math.max(1.01, Math.round(customOdds * 100) / 100);
+  const fairOdds = Math.round((1 / prob) * 100) / 100;
+  const impliedProb = Math.round((1 / safeOdds) * 1000) / 10;
+  const valueEdgePct = Math.round((prob * safeOdds - 1) * 1000) / 10;
+
+  const b = safeOdds - 1;
+  const fullKelly = b > 0 ? (prob * safeOdds - 1) / b : 0;
+  // Quarter Kelly percentage of bankroll
+  const kellyPct =
+    fullKelly > 0 ? Math.round(clamp(fullKelly * 0.25 * 100, 0.1, 25) * 10) / 10 : 0;
+  const kellyUnit = computeKellyUnit(prob, safeOdds);
+
+  let verdict: CustomValueResult['verdict'] = 'Değersiz (Pas Geç)';
+  if (valueEdgePct >= 6) verdict = 'Güçlü Değer';
+  else if (valueEdgePct >= 1.5) verdict = 'Pozitif Değer';
+  else if (valueEdgePct >= -4) verdict = 'Adil Oran';
+
+  return {
+    customOdds: safeOdds,
+    fairOdds,
+    modelProb: Math.round(prob * 1000) / 10,
+    impliedProb,
+    valueEdgePct,
+    kellyPct,
+    kellyUnit,
+    verdict,
+  };
+}
+
+function createMulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hashCouponSeed(selections: CouponSelection[], stake: number): number {
+  let h = 2166136261 ^ Math.round(stake * 100);
+  for (const s of selections) {
+    const str = `${s.matchId}|${s.market}|${s.odds}|${s.probability}`;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+  }
+  return h >>> 0;
+}
+
+function computeSystemBreakdown(
+  selections: CouponSelection[],
+  stake: number
+): SystemBetBreakdown | null {
+  const n = selections.length;
+  if (n < 3) return null;
+
+  const comboCount = n;
+  const stakePerCombo = Math.round((stake / comboCount) * 100) / 100;
+  const probs = selections.map((s) => clamp(s.probability / 100, 0.01, 0.99));
+
+  // Each combo k omits leg k
+  const comboOdds: number[] = [];
+  for (let omit = 0; omit < n; omit++) {
+    let prod = 1;
+    for (let i = 0; i < n; i++) {
+      if (i !== omit) prod *= selections[i].odds;
+    }
+    comboOdds.push(prod);
+  }
+
+  const singleHitReturns = comboOdds.map((o) => o * stakePerCombo);
+  const minReturnIfOneMisses =
+    Math.round(Math.min(...singleHitReturns) * 100) / 100;
+  const maxReturnIfAllHit =
+    Math.round(singleHitReturns.reduce((acc, v) => acc + v, 0) * 100) / 100;
+
+  // Exact probability that all N hit OR exactly N-1 hit
+  const pAll = probs.reduce((acc, p) => acc * p, 1);
+  let pExactlyOneMisses = 0;
+  for (let miss = 0; miss < n; miss++) {
+    let pCase = 1 - probs[miss];
+    for (let i = 0; i < n; i++) {
+      if (i !== miss) pCase *= probs[i];
+    }
+    pExactlyOneMisses += pCase;
+  }
+
+  const probAtLeastNMinus1 =
+    Math.round(clamp((pAll + pExactlyOneMisses) * 100, 0, 100) * 10) / 10;
+
+  return {
+    systemLabel: `Sistem ${n - 1}/${n}`,
+    comboCount,
+    stakePerCombo,
+    minReturnIfOneMisses,
+    maxReturnIfAllHit,
+    probAtLeastNMinus1,
+  };
+}
+
+function runCouponMonteCarlo(
+  selections: CouponSelection[],
+  stake: number,
+  potentialPayout: number
+): CouponSimulationResult {
+  const iterations = 10000;
+  const probs = selections.map((s) => clamp(s.probability / 100, 0.01, 0.99));
+  const rng = createMulberry32(hashCouponSeed(selections, stake));
+
+  let hitCount = 0;
+  for (let iter = 0; iter < iterations; iter++) {
+    let allHit = true;
+    for (let i = 0; i < probs.length; i++) {
+      if (rng() >= probs[i]) {
+        allHit = false;
+        break;
+      }
+    }
+    if (allHit) hitCount++;
+  }
+
+  const hitRatio = hitCount / iterations;
+  const hitProbability = Math.round(hitRatio * 1000) / 10;
+  const expectedReturn = hitRatio * potentialPayout;
+  const expectedValueTL = Math.round((expectedReturn - stake) * 100) / 100;
+  const expectedRoiPct =
+    stake > 0 ? Math.round(((expectedReturn - stake) / stake) * 1000) / 10 : 0;
+
+  return {
+    iterations,
+    hitProbability,
+    expectedValueTL,
+    expectedRoiPct,
+    systemBreakdown: computeSystemBreakdown(selections, stake),
   };
 }
 
@@ -552,10 +873,17 @@ export function analyzeCoupon(
       potentialPayout: 0,
       combinedProbability: 0,
       riskScore: 0,
-      riskLabel: 'Sağlam Kupon',
-      verdict: 'Kuponuna maç ekle, AI risk analizini anında çıkarsın.',
+      riskLabel: 'Sağlam',
+      verdict: 'Kuponuna maç eklediğinde risk skoru ve Monte Carlo simülasyonu otomatik hesaplanır.',
       weakestLink: null,
       suggestions: [],
+      simulation: {
+        iterations: 10000,
+        hitProbability: 0,
+        expectedValueTL: 0,
+        expectedRoiPct: 0,
+        systemBreakdown: null,
+      },
       whatsappText: '',
     };
   }
@@ -565,7 +893,7 @@ export function analyzeCoupon(
   const potentialPayout = Math.round(totalOdds * stake * 100) / 100;
 
   const combinedProbRaw = selections.reduce(
-    (acc, s) => acc * (s.probability / 100),
+    (acc, s) => acc * clamp(s.probability / 100, 0.01, 0.99),
     1
   );
   const combinedProbability = Math.round(combinedProbRaw * 1000) / 10;
@@ -574,58 +902,71 @@ export function analyzeCoupon(
     clamp(100 - combinedProbability * 1.15 + selections.length * 4, 12, 98)
   );
 
-  let riskLabel: CouponAnalysisResult['riskLabel'] = 'Dengeli Kupon';
-  if (riskScore < 38) riskLabel = 'Sağlam Kupon';
-  else if (riskScore < 62) riskLabel = 'Dengeli Kupon';
-  else if (riskScore < 80) riskLabel = 'Riskli Kupon';
-  else riskLabel = 'Bomba / Sürpriz';
+  let riskLabel: CouponAnalysisResult['riskLabel'] = 'Dengeli';
+  if (riskScore < 38) riskLabel = 'Sağlam';
+  else if (riskScore < 62) riskLabel = 'Dengeli';
+  else if (riskScore < 80) riskLabel = 'Riskli';
+  else riskLabel = 'Sürpriz';
 
   const sortedByRisk = [...selections].sort((a, b) => a.probability - b.probability);
   const weakest = sortedByRisk[0];
 
+  const simulation = runCouponMonteCarlo(selections, stake, potentialPayout);
+
   const suggestions: string[] = [];
   if (selections.length >= 5) {
     suggestions.push(
-      `Kuponda ${selections.length} maç var. Kombine büyüdükçe tek golle yatma riski katlanır; 2 ayrı kupona bölmek daha sağlıklı.`
+      `Kuponda ${selections.length} seçim var. Kombine büyüdükçe tek maçtan kırılma olasılığı hızla yükselir; iki ayrı kupona bölmek varyansı düşürür.`
     );
   }
   if (weakest && weakest.probability < 50) {
     suggestions.push(
-      `"${weakest.matchName} (${weakest.market})" %${weakest.probability} olasılıkla en kırılgan halka.`
+      `${weakest.matchName} (${weakest.market}) %${weakest.probability} olasılıkla en kırılgan halka. Çifte şansa çekmek veya ayrı kupona almak isabet oranını artırır.`
+    );
+  }
+  if (simulation.systemBreakdown && simulation.hitProbability < 30) {
+    suggestions.push(
+      `${simulation.systemBreakdown.systemLabel} kurgusu tek hata toleransıyla olasılığı %${simulation.hitProbability} seviyesinden %${simulation.systemBreakdown.probAtLeastNMinus1} seviyesine taşır.`
     );
   }
   if (totalOdds >= 2.2 && totalOdds <= 5.5 && selections.length <= 3) {
     suggestions.push(
-      'Oran ve maç sayısı dengesi gayet ideal. Arkadaş grubunun sağlam akşam kuponu olmaya aday!'
+      'Maç sayısı ve toplam oran dengesi rasyonel aralıkta. Kasa yönetimine uygun disiplinli bir kurgu.'
     );
   }
   if (suggestions.length === 0) {
     suggestions.push(
-      'Kupon dengeli görünüyor. Maça 45 dk kala resmi ilk 11 listelerini kontrol et.'
+      'Kupon profili dengeli görünüyor. Başlama saatinden 45 dakika önce resmi ilk 11 listelerini kontrol et.'
     );
   }
 
   const verdict =
-    riskLabel === 'Sağlam Kupon'
-      ? `İstatistiksel tutma şansı yüksek (%${combinedProbability}). Gereksiz sürpriz yok, temiz kurgu.`
-      : riskLabel === 'Dengeli Kupon'
-      ? `${totalOdds} toplam oran için makul risk profili. En kritik eşik ${weakest.matchName} maçı olacak.`
-      : riskLabel === 'Riskli Kupon'
-      ? `Oran tatlı (${totalOdds}) ama bu kuponu "${weakest.matchName}" yatırabilir! Ufak misliyle dene.`
-      : `Tam "tutarsa grup çıldırır" kuponu (${totalOdds} oran). Düşük tutarla keyiflik oyna!`;
+    riskLabel === 'Sağlam'
+      ? `Yüksek isabet olasılığı (%${combinedProbability}). Gereksiz risk barındırmayan temiz kombine kurgusu.`
+      : riskLabel === 'Dengeli'
+      ? `${totalOdds.toFixed(2)} toplam oran için ölçülü risk profili. Kuponun kaderini belirleyecek kritik eşik: ${weakest.matchName}.`
+      : riskLabel === 'Riskli'
+      ? `Toplam oran (${totalOdds.toFixed(2)}) cazip ancak ${weakest.matchName} (%${weakest.probability}) kırılma riski taşıyor; düşük birimle değerlendir.`
+      : `Yüksek varyanslı sürpriz kurgusu (${totalOdds.toFixed(2)} oran, %${combinedProbability} olasılık). Sembolik misli ile sınırlı tutulmalı.`;
+
+  const sysLine = simulation.systemBreakdown
+    ? `Sistem Opsiyonu: ${simulation.systemBreakdown.systemLabel} (%${simulation.systemBreakdown.probAtLeastNMinus1} ihtimal, 1 hata min. ${simulation.systemBreakdown.minReturnIfOneMisses.toLocaleString('tr-TR')} TL)`
+    : null;
 
   const lines = [
-    `🔥 *KUPON AI ANALİZLİ KUPONUM* (${riskLabel})`,
-    `━━━━━━━━━━━━━━━━━━`,
+    `*KUPON AI | ANALİZLİ KUPON* [${riskLabel}]`,
+    `--------------------------------`,
     ...selections.map(
       (s, i) =>
-        `${i + 1}. ${s.leagueFlag} *${s.matchName}*\n   🎯 ${s.market} | Oran: *${s.odds.toFixed(2)}* (Model: %${s.probability})`
+        `${i + 1}. [${s.countryCode}] *${s.matchName}*\n   Tercih: ${s.market} | Oran: *${s.odds.toFixed(2)}* | Model: %${s.probability}`
     ),
-    `━━━━━━━━━━━━━━━━━━`,
-    `📊 Toplam Oran: *${totalOdds.toFixed(2)}*`,
-    `💰 Misli: *${stake} TL* → Kazanç: *${potentialPayout.toLocaleString('tr-TR')} TL*`,
-    `⚠️ En Riskli Maç: ${weakest.matchName} (${weakest.market})`,
-    `🤖 AI Yorumu: ${verdict}`,
+    `--------------------------------`,
+    `Toplam Oran: *${totalOdds.toFixed(2)}*`,
+    `Misli: *${stake.toLocaleString('tr-TR')} TL* | Potansiyel Kazanç: *${potentialPayout.toLocaleString('tr-TR')} TL*`,
+    `Simülasyon (10.000 tur): %${simulation.hitProbability} isabet | EV: ${simulation.expectedValueTL >= 0 ? '+' : ''}${simulation.expectedValueTL.toLocaleString('tr-TR')} TL (${simulation.expectedRoiPct >= 0 ? '+' : ''}%${simulation.expectedRoiPct} ROI)`,
+    ...(sysLine ? [sysLine] : []),
+    `En Kritik Halka: ${weakest.matchName} (${weakest.market} - %${weakest.probability})`,
+    `Not: ${verdict}`,
   ];
 
   return {
@@ -641,10 +982,12 @@ export function analyzeCoupon(
           matchName: weakest.matchName,
           market: weakest.market,
           odds: weakest.odds,
+          probability: weakest.probability,
           reason: `Kupon içindeki en düşük model olasılığına (%${weakest.probability}) sahip seçim.`,
         }
       : null,
     suggestions,
+    simulation,
     whatsappText: lines.join('\n'),
   };
 }
