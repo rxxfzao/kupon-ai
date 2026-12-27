@@ -688,10 +688,104 @@ export default function IddaaApp({
     const calcOdds = (arr: CouponSelection[]) =>
       arr.length ? Math.round(arr.reduce((acc, s) => acc * s.odds, 1) * 100) / 100 : 0;
 
+    // 4) Sürpriz 5'li (30-100+ oran): Value upsets — high-odds MS X, 3.5 Üst, underdog MS 2
+    const bomba5: CouponSelection[] = sourcePool
+      .map((m) => {
+        const upsetCandidates = m.analysis.marketTable.filter(
+          (r) => r.odds >= 2.55 && r.odds <= 5.2 && r.probability >= 22
+        );
+        const bestUpset = upsetCandidates.sort(
+          (a, b) =>
+            b.probability * 0.65 +
+            b.valueEdge * 1.4 -
+            (a.probability * 0.65 + a.valueEdge * 1.4)
+        )[0];
+        return bestUpset ? { match: m, pick: bestUpset } : null;
+      })
+      .filter((x): x is { match: Match; pick: (typeof sourcePool)[number]['analysis']['marketTable'][number] } => x !== null)
+      .sort((a, b) => b.pick.probability * b.pick.odds - a.pick.probability * a.pick.odds)
+      .slice(0, 5)
+      .map(({ match: m, pick }) => ({
+        matchId: m.id,
+        matchName: `${m.homeTeam.shortName} - ${m.awayTeam.shortName}`,
+        leagueName: m.leagueShortName,
+        countryCode: m.countryCode,
+        sport: m.sport,
+        market: pick.market,
+        odds: pick.odds,
+        probability: pick.probability,
+        confidence: 'Sürpriz' as const,
+        matchDate: m.date,
+      }));
+
+    // 5) Çılgın Skor (150-1000+ oran): 2 Dixon-Coles exact scores + 3 high-octane surprises
+    const footballOnly = sourcePool.filter(
+      (m) => m.sport === 'football' && m.analysis.topScores.length > 0
+    );
+    const exactScoreLegs: CouponSelection[] = [...footballOnly]
+      .sort(
+        (a, b) =>
+          (b.analysis.topScores[0]?.probability ?? 0) -
+          (a.analysis.topScores[0]?.probability ?? 0)
+      )
+      .slice(0, 2)
+      .map((m) => {
+        const top = m.analysis.topScores[0];
+        const prob = Math.max(4, Math.round(top.probability));
+        const exactOdds = Math.max(
+          4.5,
+          Math.min(14.5, Math.round((100 / Math.max(5, top.probability)) * 0.86 * 100) / 100)
+        );
+        return {
+          matchId: m.id,
+          matchName: `${m.homeTeam.shortName} - ${m.awayTeam.shortName}`,
+          leagueName: m.leagueShortName,
+          countryCode: m.countryCode,
+          sport: m.sport,
+          market: `Skor ${top.score}`,
+          odds: exactOdds,
+          probability: prob,
+          confidence: 'Sürpriz' as const,
+          matchDate: m.date,
+        };
+      });
+
+    const usedIds = new Set(exactScoreLegs.map((s) => s.matchId));
+    const wildExtraLegs: CouponSelection[] = sourcePool
+      .filter((m) => !usedIds.has(m.id))
+      .map((m) => {
+        const wildPick =
+          m.analysis.marketTable.find(
+            (r) => r.odds >= 2.75 && r.odds <= 5.5 && r.probability >= 20
+          ) ??
+          m.analysis.marketTable
+            .filter((r) => r.odds >= 2.1)
+            .sort((a, b) => b.odds - a.odds)[0];
+        return wildPick ? { match: m, pick: wildPick } : null;
+      })
+      .filter((x): x is { match: Match; pick: (typeof sourcePool)[number]['analysis']['marketTable'][number] } => x !== null)
+      .slice(0, 3)
+      .map(({ match: m, pick }) => ({
+        matchId: m.id,
+        matchName: `${m.homeTeam.shortName} - ${m.awayTeam.shortName}`,
+        leagueName: m.leagueShortName,
+        countryCode: m.countryCode,
+        sport: m.sport,
+        market: pick.market,
+        odds: pick.odds,
+        probability: pick.probability,
+        confidence: 'Sürpriz' as const,
+        matchDate: m.date,
+      }));
+
+    const cilgin5 = [...exactScoreLegs, ...wildExtraLegs];
+
     return {
       banko3: { picks: banko3, totalOdds: calcOdds(banko3) },
       gol3: { picks: gol3, totalOdds: calcOdds(gol3) },
       high4: { picks: high4, totalOdds: calcOdds(high4) },
+      bomba5: { picks: bomba5, totalOdds: calcOdds(bomba5) },
+      cilgin5: { picks: cilgin5, totalOdds: calcOdds(cilgin5) },
     };
   }, [matches]);
 
@@ -703,10 +797,14 @@ export default function IddaaApp({
     if (cur === sig(presetKits.banko3.picks)) return 'banko3';
     if (cur === sig(presetKits.gol3.picks)) return 'gol3';
     if (cur === sig(presetKits.high4.picks)) return 'high4';
+    if (cur === sig(presetKits.bomba5.picks)) return 'bomba5';
+    if (cur === sig(presetKits.cilgin5.picks)) return 'cilgin5';
     return null;
   }, [selections, presetKits]);
 
-  const applyPreset = (preset: 'banko3' | 'gol3' | 'high4') => {
+  const applyPreset = (
+    preset: 'banko3' | 'gol3' | 'high4' | 'bomba5' | 'cilgin5'
+  ) => {
     const picks = presetKits[preset].picks;
     if (picks.length > 0) {
       setSelections(picks);
@@ -1228,6 +1326,24 @@ export default function IddaaApp({
                         bar: 'bg-[#F59E0B]',
                         oddText: 'text-[#F59E0B]',
                         activeRing: 'border-[#F59E0B]/60 bg-[#141920]',
+                      },
+                      {
+                        id: 'bomba5' as const,
+                        label: 'Sürpriz',
+                        count: presetKits.bomba5.picks.length,
+                        odds: presetKits.bomba5.totalOdds,
+                        bar: 'bg-[#EF4444]',
+                        oddText: 'text-[#EF4444]',
+                        activeRing: 'border-[#EF4444]/60 bg-[#141920]',
+                      },
+                      {
+                        id: 'cilgin5' as const,
+                        label: 'Çılgın Skor',
+                        count: presetKits.cilgin5.picks.length,
+                        odds: presetKits.cilgin5.totalOdds,
+                        bar: 'bg-[#A855F7]',
+                        oddText: 'text-[#C084FC]',
+                        activeRing: 'border-[#A855F7]/60 bg-[#141920]',
                       },
                     ]
                   ).map((item) => {

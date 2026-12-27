@@ -1056,27 +1056,59 @@ export default function MatchCenterModal({
                     </>
                   )}
 
-                  {/* Top 5 Exact Scores */}
+                  {/* Top 5 Exact Scores — clickable to add Exact Score bet */}
                   <div className="rounded-md border border-[#1F2430] bg-[#08090C] p-3">
-                    <div className="mb-2 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#8E97A8]">
-                      En Olası 5 Skor
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#8E97A8]">
+                        En Olası 5 Skor
+                      </span>
+                      <span className="text-[10px] text-[#5A6376]">
+                        Skor bahsi için tıkla
+                      </span>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
-                      {match.analysis.topScores.slice(0, 5).map((s, idx) => (
-                        <div
-                          key={`${s.score}-${idx}`}
-                          className={`flex items-center gap-1.5 rounded border px-2 py-1 font-mono text-xs tabular-nums ${
-                            idx === 0
-                              ? 'border-[#22C55E]/50 bg-[#22C55E]/15 text-[#22C55E]'
-                              : 'border-[#1F2430] bg-[#101217] text-[#F4F6FA]'
-                          }`}
-                        >
-                          <span className="font-bold">{s.score}</span>
-                          <span className="text-[10px] opacity-80">
-                            %{s.probability.toFixed(1)}
-                          </span>
-                        </div>
-                      ))}
+                      {match.analysis.topScores.slice(0, 5).map((s, idx) => {
+                        const marketName = `Skor ${s.score}`;
+                        const exactOdds = Math.max(
+                          4.5,
+                          Math.min(
+                            18,
+                            Math.round((100 / Math.max(4, s.probability)) * 0.86 * 100) / 100
+                          )
+                        );
+                        const isPicked = selectedSelection?.market === marketName;
+                        return (
+                          <button
+                            key={`${s.score}-${idx}`}
+                            type="button"
+                            onClick={() =>
+                              onTogglePick(
+                                match,
+                                marketName,
+                                exactOdds,
+                                Math.max(4, Math.round(s.probability)),
+                                'Sürpriz'
+                              )
+                            }
+                            title={`Kesin Skor ${s.score} • Tahmini Oran ${exactOdds.toFixed(2)}`}
+                            className={`flex items-center gap-1.5 rounded border px-2 py-1 font-mono text-xs tabular-nums transition-colors cursor-pointer ${
+                              isPicked
+                                ? 'border-[#A855F7] bg-[#A855F7]/20 text-[#E9D5FF]'
+                                : idx === 0
+                                ? 'border-[#22C55E]/50 bg-[#22C55E]/15 text-[#22C55E] hover:border-[#22C55E]'
+                                : 'border-[#1F2430] bg-[#101217] text-[#F4F6FA] hover:border-[#2E3647] hover:bg-[#161922]'
+                            }`}
+                          >
+                            <span className="font-bold">{s.score}</span>
+                            <span className="text-[10px] opacity-75">
+                              %{s.probability.toFixed(1)}
+                            </span>
+                            <span className="text-[10px] font-semibold text-[#C084FC]">
+                              {exactOdds.toFixed(2)}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
