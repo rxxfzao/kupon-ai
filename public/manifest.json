@@ -1,10 +1,10 @@
 {
-  "name": "KuponAI — Akıllı İddaa Maç Analiz",
-  "short_name": "KuponAI",
-  "description": "Arkadaş grubu için yapay zeka destekli İddaa maç analizi, kupon risk ölçer ve WhatsApp paylaşım aracı.",
+  "name": "KUPON PRO — İstatistiksel İddaa & Maç Analiz Terminali",
+  "short_name": "KUPON PRO",
+  "description": "Dixon-Coles xG skor matrisi, canlı büro oranları, Monte Carlo kupon simülasyonu ve arkadaş grubu kasa takibi.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#090d16",
-  "theme_color": "#10b981",
+  "background_color": "#08090C",
+  "theme_color": "#22C55E",
   "orientation": "portrait"
 }

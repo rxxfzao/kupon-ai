@@ -288,7 +288,7 @@ async function fetchLeagueStandings(league: LeagueConfig): Promise<{
       if (!teamId) continue;
 
       const statMap = new Map<string, number>();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+       
       for (const st of entry?.stats ?? []) {
         const val =
           typeof st.value === 'number' ? st.value : parseFloat(st.displayValue);
@@ -440,7 +440,7 @@ async function fetchLeagueMatches(
     ]);
 
     // Deduplicate events across days and filter out stale finished matches
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+     
     const seenIds = new Set<string>();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const events: any[] = [];
@@ -1236,7 +1236,7 @@ export async function fetchMatchDeepReport(params: {
     const h2hSummary =
       series?.summary ?? 'Yakın dönem kafa kafaya verisi sınırlı.';
     const h2hGames: H2HMatch[] = [];
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+     
     for (const ev of (series?.events ?? []).slice(0, 5)) {
       const comps = ev?.competitions?.[0]?.competitors ?? ev?.competitors ?? [];
       if (comps.length >= 2) {
