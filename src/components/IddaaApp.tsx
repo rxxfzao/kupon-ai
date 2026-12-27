@@ -333,6 +333,7 @@ export default function IddaaApp({
   const [sharpFilter, setSharpFilter] = useState<SharpFilter>('all');
   const [leagueFilter, setLeagueFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [presetHorizon, setPresetHorizon] = useState<'today' | 'multi'>('multi');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState<boolean>(false);
   const [collapsedLeagues, setCollapsedLeagues] = useState<Record<string, boolean>>({});
 
@@ -683,10 +684,19 @@ export default function IddaaApp({
       .sort((a, b) => a.priority - b.priority);
   }, [filteredBulletinMatches]);
 
-  // Live Precomputed Quick Presets (with real combined odds)
+  // Live Precomputed Quick Presets (with real combined odds & Bugün vs 2-3 Gün horizon)
   const presetKits = useMemo(() => {
-    const pool = matches.filter((m) => m.status === 'upcoming');
-    const sourcePool = pool.length >= 3 ? pool : matches;
+    const upcomingPool = matches.filter((m) => m.status === 'upcoming');
+    const horizonPool =
+      presetHorizon === 'today'
+        ? upcomingPool.filter((m) => getDayDiffFromToday(m.date) === 0)
+        : upcomingPool;
+    const sourcePool =
+      presetHorizon === 'today'
+        ? horizonPool
+        : horizonPool.length >= 3
+        ? horizonPool
+        : matches;
 
     const banko3: CouponSelection[] = [...sourcePool]
       .sort((a, b) => b.analysis.bestPick.probability - a.analysis.bestPick.probability)
@@ -934,7 +944,7 @@ export default function IddaaApp({
       yuzluk: { picks: yuzluk, totalOdds: calcOdds(yuzluk) },
       cilgin5: { picks: cilgin5, totalOdds: calcOdds(cilgin5) },
     };
-  }, [matches]);
+  }, [matches, presetHorizon]);
 
   const activePreset = useMemo(() => {
     if (selections.length === 0) return null;
@@ -1535,6 +1545,32 @@ export default function IddaaApp({
 
                 {/* Live Odds Quick-Slip Presets — single-line horizontal scroll on mobile, wrap on desktop */}
                 <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0 no-scrollbar">
+                  {/* Horizon Switch: Sadece Bugün vs 2-3 Gün */}
+                  <div className="inline-flex h-8 shrink-0 items-center rounded border border-[#262E40] bg-[#08090C] p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setPresetHorizon('today')}
+                      className={`h-full rounded px-2 text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                        presetHorizon === 'today'
+                          ? 'bg-[#22C55E] text-[#08090C]'
+                          : 'text-[#8E97A8] hover:text-[#F4F6FA]'
+                      }`}
+                    >
+                      Bugün
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPresetHorizon('multi')}
+                      className={`h-full rounded px-2 text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                        presetHorizon === 'multi'
+                          ? 'bg-[#1F2430] text-[#F4F6FA]'
+                          : 'text-[#8E97A8] hover:text-[#F4F6FA]'
+                      }`}
+                    >
+                      2–3 Gün
+                    </button>
+                  </div>
+
                   {(
                     [
                       {
