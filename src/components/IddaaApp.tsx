@@ -688,37 +688,79 @@ export default function IddaaApp({
     const calcOdds = (arr: CouponSelection[]) =>
       arr.length ? Math.round(arr.reduce((acc, s) => acc * s.odds, 1) * 100) / 100 : 0;
 
-    // 4) Sürpriz 5'li (30-100+ oran): Value upsets — high-odds MS X, 3.5 Üst, underdog MS 2
-    const bomba5: CouponSelection[] = sourcePool
-      .map((m) => {
-        const upsetCandidates = m.analysis.marketTable.filter(
-          (r) => r.odds >= 2.55 && r.odds <= 5.2 && r.probability >= 22
-        );
-        const bestUpset = upsetCandidates.sort(
-          (a, b) =>
-            b.probability * 0.65 +
-            b.valueEdge * 1.4 -
-            (a.probability * 0.65 + a.valueEdge * 1.4)
-        )[0];
-        return bestUpset ? { match: m, pick: bestUpset } : null;
-      })
-      .filter((x): x is { match: Match; pick: (typeof sourcePool)[number]['analysis']['marketTable'][number] } => x !== null)
-      .sort((a, b) => b.pick.probability * b.pick.odds - a.pick.probability * a.pick.odds)
-      .slice(0, 5)
-      .map(({ match: m, pick }) => ({
-        matchId: m.id,
-        matchName: `${m.homeTeam.shortName} - ${m.awayTeam.shortName}`,
-        leagueName: m.leagueShortName,
-        countryCode: m.countryCode,
-        sport: m.sport,
-        market: pick.market,
-        odds: pick.odds,
-        probability: pick.probability,
-        confidence: 'Sürpriz' as const,
-        matchDate: m.date,
+    // Smart target-odds builder: picks highest-probability legs whose product lands near targetOdds
+    const buildTargetOddsCoupon = (
+      targetOdds: number,
+      minLegs: number,
+      maxLegs: number
+    ): CouponSelection[] => {
+      const picked: CouponSelection[] = [];
+      const usedMatchIds = new Set<string>();
+      let currentOdds = 1;
+
+      // Per-match candidate markets with realistic odds & non-trivial probability
+      const matchCandidates = sourcePool.map((m) => ({
+        match: m,
+        rows: m.analysis.marketTable.filter(
+          (r) => r.odds >= 1.65 && r.odds <= 4.6 && r.probability >= 20
+        ),
       }));
 
-    // 5) Çılgın Skor (150-1000+ oran): 2 Dixon-Coles exact scores + 3 high-octane surprises
+      for (let step = 0; step < maxLegs; step++) {
+        const remainingSteps = Math.max(1, minLegs - step);
+        const idealLegOdd = Math.pow(
+          Math.max(1.5, targetOdds / currentOdds),
+          1 / remainingSteps
+        );
+
+        let bestChoice: {
+          match: Match;
+          row: (typeof sourcePool)[number]['analysis']['marketTable'][number];
+          score: number;
+        } | null = null;
+
+        for (const mc of matchCandidates) {
+          if (usedMatchIds.has(mc.match.id)) continue;
+          for (const r of mc.rows) {
+            const dist = Math.abs(Math.log(r.odds / idealLegOdd));
+            // Strongly prefer higher probability while staying close to idealLegOdd
+            const score = r.probability * 1.15 - dist * 42 + r.valueEdge * 0.5;
+            if (!bestChoice || score > bestChoice.score) {
+              bestChoice = { match: mc.match, row: r, score };
+            }
+          }
+        }
+
+        if (!bestChoice) break;
+        usedMatchIds.add(bestChoice.match.id);
+        currentOdds *= bestChoice.row.odds;
+        picked.push({
+          matchId: bestChoice.match.id,
+          matchName: `${bestChoice.match.homeTeam.shortName} - ${bestChoice.match.awayTeam.shortName}`,
+          leagueName: bestChoice.match.leagueShortName,
+          countryCode: bestChoice.match.countryCode,
+          sport: bestChoice.match.sport,
+          market: bestChoice.row.market,
+          odds: bestChoice.row.odds,
+          probability: bestChoice.row.probability,
+          confidence: deriveConfidence(bestChoice.row.probability),
+          matchDate: bestChoice.match.date,
+        });
+
+        if (picked.length >= minLegs && currentOdds >= targetOdds * 0.82) {
+          break;
+        }
+      }
+      return picked;
+    };
+
+    // 4) 50'lik Kupon (~40–65 oran)
+    const ellilik = buildTargetOddsCoupon(50, 4, 5);
+
+    // 5) 100'lük Kupon (~85–135 oran)
+    const yuzluk = buildTargetOddsCoupon(100, 5, 6);
+
+    // 6) Çılgın Skor (500–1000+ oran): 2 Dixon-Coles exact scores + 3 high-octane surprises
     const footballOnly = sourcePool.filter(
       (m) => m.sport === 'football' && m.analysis.topScores.length > 0
     );
@@ -784,7 +826,8 @@ export default function IddaaApp({
       banko3: { picks: banko3, totalOdds: calcOdds(banko3) },
       gol3: { picks: gol3, totalOdds: calcOdds(gol3) },
       high4: { picks: high4, totalOdds: calcOdds(high4) },
-      bomba5: { picks: bomba5, totalOdds: calcOdds(bomba5) },
+      ellilik: { picks: ellilik, totalOdds: calcOdds(ellilik) },
+      yuzluk: { picks: yuzluk, totalOdds: calcOdds(yuzluk) },
       cilgin5: { picks: cilgin5, totalOdds: calcOdds(cilgin5) },
     };
   }, [matches]);
@@ -797,13 +840,14 @@ export default function IddaaApp({
     if (cur === sig(presetKits.banko3.picks)) return 'banko3';
     if (cur === sig(presetKits.gol3.picks)) return 'gol3';
     if (cur === sig(presetKits.high4.picks)) return 'high4';
-    if (cur === sig(presetKits.bomba5.picks)) return 'bomba5';
+    if (cur === sig(presetKits.ellilik.picks)) return 'ellilik';
+    if (cur === sig(presetKits.yuzluk.picks)) return 'yuzluk';
     if (cur === sig(presetKits.cilgin5.picks)) return 'cilgin5';
     return null;
   }, [selections, presetKits]);
 
   const applyPreset = (
-    preset: 'banko3' | 'gol3' | 'high4' | 'bomba5' | 'cilgin5'
+    preset: 'banko3' | 'gol3' | 'high4' | 'ellilik' | 'yuzluk' | 'cilgin5'
   ) => {
     const picks = presetKits[preset].picks;
     if (picks.length > 0) {
@@ -1328,10 +1372,19 @@ export default function IddaaApp({
                         activeRing: 'border-[#F59E0B]/60 bg-[#141920]',
                       },
                       {
-                        id: 'bomba5' as const,
-                        label: 'Sürpriz',
-                        count: presetKits.bomba5.picks.length,
-                        odds: presetKits.bomba5.totalOdds,
+                        id: 'ellilik' as const,
+                        label: "50'lik",
+                        count: presetKits.ellilik.picks.length,
+                        odds: presetKits.ellilik.totalOdds,
+                        bar: 'bg-[#F97316]',
+                        oddText: 'text-[#FB923C]',
+                        activeRing: 'border-[#F97316]/60 bg-[#141920]',
+                      },
+                      {
+                        id: 'yuzluk' as const,
+                        label: "100'lük",
+                        count: presetKits.yuzluk.picks.length,
+                        odds: presetKits.yuzluk.totalOdds,
                         bar: 'bg-[#EF4444]',
                         oddText: 'text-[#EF4444]',
                         activeRing: 'border-[#EF4444]/60 bg-[#141920]',
