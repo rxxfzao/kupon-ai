@@ -58,6 +58,7 @@ export default function CouponStudio({
   onOpenMatchById,
 }: CouponStudioProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [systemEnabled, setSystemEnabled] = useState(false);
   const [couponName, setCouponName] = useState('');
   const [authorName, setAuthorName] = useState('');
   const [copied, setCopied] = useState(false);
@@ -100,10 +101,17 @@ export default function CouponStudio({
     [selections, stake]
   );
 
+  const sysBreakdown = analysis.simulation.systemBreakdown;
+  const isSystemActive = systemEnabled && Boolean(sysBreakdown);
+
   const handleCopyWhatsApp = async () => {
     if (!analysis.whatsappText) return;
+    let textToCopy = analysis.whatsappText;
+    if (isSystemActive && sysBreakdown) {
+      textToCopy += `\n[MOD: ${sysBreakdown.systemLabel.toUpperCase()} AKTİF | ${sysBreakdown.comboCount} Kolon × ${sysBreakdown.stakePerCombo} TL | 1 Maç Yatsa Min: ${sysBreakdown.minReturnIfOneMisses.toLocaleString('tr-TR', { maximumFractionDigits: 0 })} TL | Max: ${sysBreakdown.maxReturnIfAllHit.toLocaleString('tr-TR', { maximumFractionDigits: 0 })} TL]`;
+    }
     try {
-      await navigator.clipboard.writeText(analysis.whatsappText);
+      await navigator.clipboard.writeText(textToCopy);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -114,9 +122,11 @@ export default function CouponStudio({
   const handleSave = () => {
     if (selections.length === 0) return;
     const cleanAuthor = authorName.trim() || 'Anonim';
+    const sysTag =
+      isSystemActive && sysBreakdown ? ` • ${sysBreakdown.systemLabel}` : '';
     const cleanName =
       couponName.trim() ||
-      `Kupon (${selections.length} Maç • ${analysis.totalOdds.toFixed(2)})`;
+      `Kupon (${selections.length} Maç • ${analysis.totalOdds.toFixed(2)}${sysTag})`;
     try {
       window.localStorage.setItem(AUTHOR_STORAGE_KEY, cleanAuthor);
     } catch {
@@ -299,8 +309,36 @@ export default function CouponStudio({
               ))}
             </div>
 
-            {/* Totals & Stake Box */}
+            {/* Totals, System Mode Toggle & Stake Box */}
             <div className="rounded-md border border-[#1F2430] bg-[#08090C] p-3 space-y-2.5">
+              {/* Normal vs Sistem Toggle (3+ matches) */}
+              {sysBreakdown && (
+                <div className="grid grid-cols-2 rounded border border-[#1F2430] bg-[#101217] p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setSystemEnabled(false)}
+                    className={`rounded py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                      !isSystemActive
+                        ? 'bg-[#1F2430] text-[#F4F6FA]'
+                        : 'text-[#8E97A8] hover:text-[#F4F6FA]'
+                    }`}
+                  >
+                    Normal Kombine
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSystemEnabled(true)}
+                    className={`rounded py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                      isSystemActive
+                        ? 'bg-[#22C55E] text-[#08090C]'
+                        : 'text-[#8E97A8] hover:text-[#F4F6FA]'
+                    }`}
+                  >
+                    {sysBreakdown.systemLabel}
+                  </button>
+                </div>
+              )}
+
               <div className="flex items-center justify-between">
                 <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#8E97A8]">
                   MİSLİ (TL)
@@ -340,28 +378,65 @@ export default function CouponStudio({
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 border-t border-[#1F2430] pt-2.5">
-                <div>
-                  <div className="font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#5A6376]">
-                    TOPLAM ORAN
+              {isSystemActive && sysBreakdown ? (
+                <div className="space-y-2 border-t border-[#1F2430] pt-2.5">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-mono text-[#8E97A8]">
+                      {sysBreakdown.comboCount} Kolon × {sysBreakdown.stakePerCombo} TL
+                    </span>
+                    <span className="font-mono font-bold text-[#22C55E] tabular-nums">
+                      %{sysBreakdown.probAtLeastNMinus1.toFixed(1)} Şans
+                    </span>
                   </div>
-                  <div className="mt-0.5 font-mono text-base font-bold text-[#F4F6FA] tabular-nums">
-                    {analysis.totalOdds.toFixed(2)}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <div className="font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#5A6376]">
+                        1 MAÇ YATSA MİN.
+                      </div>
+                      <div className="mt-0.5 font-mono text-sm font-bold text-[#F4F6FA] tabular-nums">
+                        {sysBreakdown.minReturnIfOneMisses.toLocaleString('tr-TR', {
+                          maximumFractionDigits: 0,
+                        })}{' '}
+                        TL
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#5A6376]">
+                        HEPSİ TUTARSA MAX.
+                      </div>
+                      <div className="mt-0.5 font-mono text-base font-bold text-[#22C55E] tabular-nums">
+                        {sysBreakdown.maxReturnIfAllHit.toLocaleString('tr-TR', {
+                          maximumFractionDigits: 0,
+                        })}{' '}
+                        TL
+                      </div>
+                    </div>
                   </div>
                 </div>
-                <div className="text-right">
-                  <div className="font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#5A6376]">
-                    TAHMİNİ KAZANÇ
+              ) : (
+                <div className="grid grid-cols-2 gap-2 border-t border-[#1F2430] pt-2.5">
+                  <div>
+                    <div className="font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#5A6376]">
+                      TOPLAM ORAN
+                    </div>
+                    <div className="mt-0.5 font-mono text-base font-bold text-[#F4F6FA] tabular-nums">
+                      {analysis.totalOdds.toFixed(2)}
+                    </div>
                   </div>
-                  <div className="mt-0.5 font-mono text-base font-bold text-[#22C55E] tabular-nums">
-                    {analysis.potentialPayout.toLocaleString('tr-TR', {
-                      minimumFractionDigits: 0,
-                      maximumFractionDigits: 2,
-                    })}{' '}
-                    TL
+                  <div className="text-right">
+                    <div className="font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#5A6376]">
+                      TAHMİNİ KAZANÇ
+                    </div>
+                    <div className="mt-0.5 font-mono text-base font-bold text-[#22C55E] tabular-nums">
+                      {analysis.potentialPayout.toLocaleString('tr-TR', {
+                        minimumFractionDigits: 0,
+                        maximumFractionDigits: 2,
+                      })}{' '}
+                      TL
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
             </div>
 
             {/* Monte Carlo 10.000 Simulation */}
@@ -447,48 +522,73 @@ export default function CouponStudio({
               )}
             </div>
 
-            {/* System Bet Protection Box (3+ matches) */}
-            {analysis.simulation.systemBreakdown && (
-              <div className="rounded-md border border-[#22C55E]/30 bg-[#22C55E]/5 p-3">
-                <div className="flex items-center justify-between">
+            {/* System Bet Protection Box (3+ matches — toggleable) */}
+            {sysBreakdown && (
+              <div
+                className={`rounded-md border p-3 transition-colors ${
+                  isSystemActive
+                    ? 'border-[#22C55E]/40 bg-[#22C55E]/8'
+                    : 'border-[#1F2430] bg-[#08090C]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
-                    <ShieldCheck className="h-3.5 w-3.5 text-[#22C55E]" />
+                    <ShieldCheck
+                      className={`h-3.5 w-3.5 ${
+                        isSystemActive ? 'text-[#22C55E]' : 'text-[#5A6376]'
+                      }`}
+                    />
                     <span className="text-[11px] font-bold text-[#F4F6FA]">
-                      {analysis.simulation.systemBreakdown.systemLabel} Koruma
+                      {sysBreakdown.systemLabel} Koruma
                     </span>
                   </div>
-                  <span className="font-mono text-[10.5px] font-bold text-[#22C55E] tabular-nums">
-                    %{analysis.simulation.systemBreakdown.probAtLeastNMinus1.toFixed(1)} Şans
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSystemEnabled((v) => !v)}
+                    className={`rounded border px-2 py-0.5 font-mono text-[10px] font-bold transition-colors cursor-pointer ${
+                      isSystemActive
+                        ? 'border-[#22C55E]/50 bg-[#22C55E]/15 text-[#22C55E] hover:bg-[#22C55E]/25'
+                        : 'border-[#2E3647] bg-[#161922] text-[#8E97A8] hover:text-[#F4F6FA]'
+                    }`}
+                  >
+                    {isSystemActive ? 'AÇIK • Kapat' : 'KAPALI • Aç'}
+                  </button>
                 </div>
-                <div className="mt-2 grid grid-cols-2 gap-2 font-mono text-[11px] tabular-nums">
-                  <div className="rounded border border-[#1F2430] bg-[#08090C] p-2">
-                    <div className="font-sans text-[10px] text-[#5A6376]">
-                      1 Maç Yatsa Min.
+                {isSystemActive ? (
+                  <div className="mt-2 grid grid-cols-2 gap-2 font-mono text-[11px] tabular-nums">
+                    <div className="rounded border border-[#1F2430] bg-[#08090C] p-2">
+                      <div className="font-sans text-[10px] text-[#5A6376]">
+                        1 Maç Yatsa Min.
+                      </div>
+                      <div className="mt-0.5 font-bold text-[#F4F6FA]">
+                        {sysBreakdown.minReturnIfOneMisses.toLocaleString('tr-TR', {
+                          maximumFractionDigits: 0,
+                        })}{' '}
+                        TL
+                      </div>
                     </div>
-                    <div className="mt-0.5 font-bold text-[#F4F6FA]">
-                      {analysis.simulation.systemBreakdown.minReturnIfOneMisses.toLocaleString(
-                        'tr-TR',
-                        { maximumFractionDigits: 0 }
-                      )}{' '}
-                      TL
+                    <div className="rounded border border-[#1F2430] bg-[#08090C] p-2">
+                      <div className="font-sans text-[10px] text-[#5A6376]">
+                        {sysBreakdown.comboCount} Kolon × {sysBreakdown.stakePerCombo} TL
+                      </div>
+                      <div className="mt-0.5 font-bold text-[#22C55E]">
+                        Max{' '}
+                        {sysBreakdown.maxReturnIfAllHit.toLocaleString('tr-TR', {
+                          maximumFractionDigits: 0,
+                        })}{' '}
+                        TL
+                      </div>
                     </div>
                   </div>
-                  <div className="rounded border border-[#1F2430] bg-[#08090C] p-2">
-                    <div className="font-sans text-[10px] text-[#5A6376]">
-                      {analysis.simulation.systemBreakdown.comboCount} Kolon ×{' '}
-                      {analysis.simulation.systemBreakdown.stakePerCombo} TL
-                    </div>
-                    <div className="mt-0.5 font-bold text-[#22C55E]">
-                      Max{' '}
-                      {analysis.simulation.systemBreakdown.maxReturnIfAllHit.toLocaleString(
-                        'tr-TR',
-                        { maximumFractionDigits: 0 }
-                      )}{' '}
-                      TL
-                    </div>
-                  </div>
-                </div>
+                ) : (
+                  <p className="mt-1.5 text-[11px] text-[#5A6376]">
+                    Normal kombine modunda (tüm maçlar tutmalı). 1 maç yatma koruması için{' '}
+                    <span className="font-mono text-[#8E97A8]">
+                      %{sysBreakdown.probAtLeastNMinus1.toFixed(1)}
+                    </span>{' '}
+                    şansla sistemi açabilirsin.
+                  </p>
+                )}
               </div>
             )}
 
