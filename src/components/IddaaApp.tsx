@@ -417,7 +417,30 @@ export default function IddaaApp({
         // offline/local mode
       });
 
-    return () => window.clearTimeout(timer);
+    // Auto-refresh live scores & finished status every 60s and when returning to tab
+    const refreshLive = () => {
+      fetch('/api/matches', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (Array.isArray(data?.matches)) {
+            setMatches(data.matches as Match[]);
+            setSource(data.source === 'live-espn' ? 'live-espn' : 'fallback');
+            setFetchedAt(data.fetchedAt ?? new Date().toISOString());
+          }
+        })
+        .catch(() => {});
+    };
+    const intervalId = window.setInterval(refreshLive, 60_000);
+    const onVisChange = () => {
+      if (document.visibilityState === 'visible') refreshLive();
+    };
+    document.addEventListener('visibilitychange', onVisChange);
+
+    return () => {
+      window.clearTimeout(timer);
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', onVisChange);
+    };
   }, []);
 
   const persistCoupons = (next: SavedCoupon[]) => {
@@ -698,25 +721,54 @@ export default function IddaaApp({
         ? horizonPool
         : matches;
 
-    const banko3: CouponSelection[] = [...sourcePool]
-      .sort((a, b) => b.analysis.bestPick.probability - a.analysis.bestPick.probability)
+    // 1) Düşük Risk (3M): Prioritize real-odds verified matches with high-hit-rate safe markets (MS 1/2, 1X/X2, 1.5Ü)
+    const realVerified = sourcePool.filter((m) => !m.odds.isEstimated);
+    const safePool = realVerified.length >= 3 ? realVerified : sourcePool;
+    const banko3: CouponSelection[] = safePool
+      .map((m) => {
+        const safeRow =
+          m.analysis.marketTable
+            .filter(
+              (r) =>
+                (r.market.startsWith('MS 1') ||
+                  r.market.startsWith('MS 2') ||
+                  r.market.includes('Çifte Şans') ||
+                  r.market === '1.5 Üst') &&
+                !r.market.includes('&') &&
+                r.odds >= 1.2 &&
+                r.odds <= 1.72 &&
+                r.probability >= 64
+            )
+            .sort((a, b) => b.probability - a.probability)[0] ?? m.analysis.bestPick;
+        return { match: m, pick: safeRow };
+      })
+      .sort((a, b) => b.pick.probability - a.pick.probability)
       .slice(0, 3)
-      .map((m) => ({
+      .map(({ match: m, pick }) => ({
         matchId: m.id,
         matchName: `${m.homeTeam.shortName} - ${m.awayTeam.shortName}`,
         leagueName: m.leagueShortName,
         countryCode: m.countryCode,
         sport: m.sport,
-        market: m.analysis.bestPick.market,
-        odds: m.analysis.bestPick.odds,
-        probability: m.analysis.bestPick.probability,
-        confidence: m.analysis.bestPick.confidence,
+        market: pick.market,
+        odds: pick.odds,
+        probability: pick.probability,
+        confidence: deriveConfidence(pick.probability),
         matchDate: m.date,
       }));
 
+    // 2) Sadece 2.5 Üst (4M): Require strong consensus (real bookmaker over25 favored + high Dixon-Coles over25Prob)
     const gol3: CouponSelection[] = [...sourcePool]
       .filter((m) => m.sport === 'football' && typeof m.analysis.over25Prob === 'number')
-      .sort((a, b) => (b.analysis.over25Prob ?? 0) - (a.analysis.over25Prob ?? 0))
+      .sort((a, b) => {
+        const scoreA =
+          (a.analysis.over25Prob ?? 0) +
+          (!a.odds.isEstimated && (a.odds.over25 ?? 2.2) <= 1.8 ? 8 : 0);
+        const scoreB =
+          (b.analysis.over25Prob ?? 0) +
+          (!b.odds.isEstimated && (b.odds.over25 ?? 2.2) <= 1.8 ? 8 : 0);
+        return scoreB - scoreA;
+      })
       .slice(0, 4)
       .map((m) => {
         const prob = m.analysis.over25Prob ?? 55;

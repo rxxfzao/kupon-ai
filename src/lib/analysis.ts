@@ -385,6 +385,36 @@ export function analyzeFootballMatch(
     }
   }
 
+  // Blend Dixon-Coles probabilities with Devigged Sharp Bookmaker Consensus (75% market / 25% model)
+  // so we respect real lineups, injuries, and sharp money instead of blindly fighting the market
+  if (rawOdds?.home && rawOdds?.away && rawOdds?.draw) {
+    const invH = 1 / rawOdds.home;
+    const invD = 1 / rawOdds.draw;
+    const invA = 1 / rawOdds.away;
+    const invSum = invH + invD + invA;
+    if (invSum > 0) {
+      const mH = invH / invSum;
+      const mD = invD / invSum;
+      const mA = invA / invSum;
+      homeWinProb = mH * 0.75 + homeWinProb * 0.25;
+      drawProb = mD * 0.75 + drawProb * 0.25;
+      awayWinProb = mA * 0.75 + awayWinProb * 0.25;
+      const reNorm = homeWinProb + drawProb + awayWinProb || 1;
+      homeWinProb /= reNorm;
+      drawProb /= reNorm;
+      awayWinProb /= reNorm;
+    }
+  }
+  if (rawOdds?.over25 && rawOdds?.under25) {
+    const invO = 1 / rawOdds.over25;
+    const invU = 1 / rawOdds.under25;
+    const invSum = invO + invU;
+    if (invSum > 0) {
+      const mO25 = invO / invSum;
+      over25Prob = mO25 * 0.75 + over25Prob * 0.25;
+    }
+  }
+
   // First-half Over 0.5 Goals (~44% of expected full-match goals)
   const firstHalfOver05ProbRaw = clamp(
     1 - Math.exp(-0.44 * (lambdaHome + lambdaAway)),
@@ -498,16 +528,17 @@ export function analyzeFootballMatch(
   const pickable = marketTable
     .filter(
       (r) =>
-        r.market !== '1.5 Üst' &&
         r.market !== 'MS X' &&
         r.market !== '3.5 Üst' &&
-        r.odds >= 1.24
+        !r.market.startsWith('İY/MS') &&
+        r.odds >= 1.24 &&
+        r.odds <= 2.75
     )
     .map<AIPick>((r) => {
       const confidence: AIPick['confidence'] =
-        r.probability >= 64
+        r.probability >= 66
           ? 'Banko'
-          : r.probability >= 53
+          : r.probability >= 55
           ? 'Güçlü'
           : r.valueEdge >= 2
           ? 'Değerli'
@@ -521,19 +552,30 @@ export function analyzeFootballMatch(
         confidence,
         reason:
           candidateReasons[r.market] ??
-          `${r.market} istatistiksel modelde en yüksek verimliliği üretiyor.`,
+          `${r.market} piyasa ve Dixon-Coles konsensüsüyle öne çıkıyor.`,
       };
     });
 
   pickable.sort((a, b) => {
+    // Prioritize high-hit-rate consensus markets (MS 1/2, 1X/X2, 1.5Ü, 2.5Ü) over fragile coinflips
+    const safetyBonus = (m: string) =>
+      m === 'MS 1' || m === 'MS 2' || m.includes('Çifte Şans')
+        ? 8
+        : m === '1.5 Üst' || m === '2.5 Üst' || m === 'MS 1 & 1.5 Üst' || m === 'MS 2 & 1.5 Üst'
+        ? 6
+        : m === '2.5 Alt' || m === 'KG Yok'
+        ? -4
+        : 0;
     const scoreA =
-      a.probability * 0.78 +
-      a.valueEdge * 1.85 +
-      (a.odds >= 1.38 && a.odds <= 2.35 ? 11 : 0);
+      a.probability * 0.92 +
+      Math.max(-3, Math.min(6, a.valueEdge)) * 1.1 +
+      safetyBonus(a.market) +
+      (a.odds >= 1.32 && a.odds <= 2.15 ? 7 : 0);
     const scoreB =
-      b.probability * 0.78 +
-      b.valueEdge * 1.85 +
-      (b.odds >= 1.38 && b.odds <= 2.35 ? 11 : 0);
+      b.probability * 0.92 +
+      Math.max(-3, Math.min(6, b.valueEdge)) * 1.1 +
+      safetyBonus(b.market) +
+      (b.odds >= 1.32 && b.odds <= 2.15 ? 7 : 0);
     return scoreB - scoreA;
   });
 

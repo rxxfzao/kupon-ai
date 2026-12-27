@@ -543,8 +543,8 @@ async function fetchLeagueDayEvents(
   try {
     const res = await fetch(url, {
       signal: controller.signal,
-      next: { revalidate: 120 },
-      headers: { 'User-Agent': 'SahaIddaa/4.0' },
+      cache: 'no-store',
+      headers: { 'User-Agent': 'SahaIddaa/4.1' },
     });
     if (!res.ok) return [];
     const data = await res.json();
@@ -580,12 +580,27 @@ async function fetchLeagueMatches(
         if (!evId || seenIds.has(evId)) continue;
         seenIds.add(evId);
 
-        const state = ev?.status?.type?.state;
-        // Skip finished matches from previous days/weeks so only actionable live & upcoming appear
-        if (state === 'post') continue;
+        const st = ev?.status?.type;
+        const state = st?.state;
+        const shortDetail = String(st?.shortDetail ?? '').toUpperCase();
+        const isCompleted =
+          st?.completed === true ||
+          state === 'post' ||
+          shortDetail === 'FT' ||
+          shortDetail === 'AET' ||
+          shortDetail === 'PEN' ||
+          shortDetail.startsWith('FINAL');
+
+        // Skip finished matches so they NEVER linger in the active bulletin or show as LIVE
+        if (isCompleted) continue;
 
         const evMs = ev?.date ? new Date(ev.date).getTime() : nowMs;
-        if (state === 'pre' && (evMs < nowMs - 4 * 3600_000 || evMs > maxFutureMs)) {
+        // Safety guard: if ESPN still flags 'in' long after a match could possibly be running, skip it
+        const maxRunMs =
+          league.sport === 'basketball' ? 4.5 * 3600_000 : 3.2 * 3600_000;
+        if (state === 'in' && nowMs - evMs > maxRunMs) continue;
+
+        if (state === 'pre' && (evMs < nowMs - 3 * 3600_000 || evMs > maxFutureMs)) {
           continue;
         }
         events.push(ev);

@@ -1,14 +1,13 @@
 import { NextResponse } from 'next/server';
 import { fetchAllMatches } from '@/lib/espn';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
-  try {
-    const data = await fetchAllMatches();
-    return NextResponse.json(data);
-  } catch {
-    return NextResponse.json(
-      { error: 'Maç bülteni yüklenirken bir hata oluştu.' },
-      { status: 500 }
-    );
-  }
+  const data = await fetchAllMatches();
+  return NextResponse.json(data, {
+    headers: {
+      'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+    },
+  });
 }
