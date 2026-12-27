@@ -3,7 +3,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDownUp,
-  BarChart3,
   Check,
   ChevronDown,
   ChevronRight,
@@ -14,14 +13,12 @@ import {
   Radar,
   RefreshCw,
   Search,
-  ShieldCheck,
   SlidersHorizontal,
   Trash2,
   TrendingUp,
   Trophy,
   Wallet,
   X,
-  Zap,
 } from 'lucide-react';
 import { analyzeCoupon } from '@/lib/analysis';
 import {
@@ -1181,35 +1178,37 @@ export default function IddaaApp({
                   </div>
                 </div>
 
-                {/* Quick Presets */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="hidden sm:inline font-mono text-[10px] font-bold uppercase tracking-wider text-[#5A6376] mr-1">
-                    Hazır Kurgu:
+                {/* Quick Presets — clean monochrome segmented strip */}
+                <div className="flex items-center gap-2">
+                  <span className="hidden sm:inline font-mono text-[10px] font-medium uppercase tracking-wider text-[#5A6376]">
+                    Otomatik Kupon
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => applyPreset('banko3')}
-                    className="inline-flex h-7 items-center gap-1 rounded border border-[#22C55E]/40 bg-[#22C55E]/10 px-2.5 text-[11px] font-bold text-[#22C55E] transition-colors hover:bg-[#22C55E] hover:text-[#08090C]"
-                  >
-                    <ShieldCheck className="h-3 w-3" />
-                    Banko 3&apos;lü
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => applyPreset('gol3')}
-                    className="inline-flex h-7 items-center gap-1 rounded border border-[#38BDF8]/40 bg-[#38BDF8]/10 px-2.5 text-[11px] font-bold text-[#38BDF8] transition-colors hover:bg-[#38BDF8] hover:text-[#08090C]"
-                  >
-                    <BarChart3 className="h-3 w-3" />
-                    Gol 3&apos;lüsü
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => applyPreset('high4')}
-                    className="inline-flex h-7 items-center gap-1 rounded border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-2.5 text-[11px] font-bold text-[#F59E0B] transition-colors hover:bg-[#F59E0B] hover:text-[#08090C]"
-                  >
-                    <Zap className="h-3 w-3" />
-                    Yüksek Oran 4&apos;lü
-                  </button>
+                  <div className="inline-flex items-center overflow-hidden rounded border border-[#1F2430] bg-[#08090C] divide-x divide-[#1F2430]">
+                    <button
+                      type="button"
+                      onClick={() => applyPreset('banko3')}
+                      className="inline-flex h-7 items-center gap-1.5 px-2.5 text-[11px] font-medium text-[#8E97A8] transition-colors hover:bg-[#161922] hover:text-[#F4F6FA] active:bg-[#1F2430] cursor-pointer"
+                    >
+                      <span>Düşük Risk</span>
+                      <span className="font-mono text-[10px] text-[#5A6376]">3M</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyPreset('gol3')}
+                      className="inline-flex h-7 items-center gap-1.5 px-2.5 text-[11px] font-medium text-[#8E97A8] transition-colors hover:bg-[#161922] hover:text-[#F4F6FA] active:bg-[#1F2430] cursor-pointer"
+                    >
+                      <span>Gol Odaklı</span>
+                      <span className="font-mono text-[10px] text-[#5A6376]">3M</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyPreset('high4')}
+                      className="inline-flex h-7 items-center gap-1.5 px-2.5 text-[11px] font-medium text-[#8E97A8] transition-colors hover:bg-[#161922] hover:text-[#F4F6FA] active:bg-[#1F2430] cursor-pointer"
+                    >
+                      <span>Yüksek Oran</span>
+                      <span className="font-mono text-[10px] text-[#5A6376]">4M</span>
+                    </button>
+                  </div>
                 </div>
               </div>
 
