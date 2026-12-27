@@ -153,27 +153,75 @@ export const LEAGUES: LeagueConfig[] = [
   },
 ];
 
-function moneylineToDecimal(ml: number | undefined): number | undefined {
-  if (!ml || isNaN(ml) || ml === 0) return undefined;
+function moneylineToDecimal(
+  ml: number | string | undefined
+): number | undefined {
+  if (ml === undefined || ml === null || ml === '') return undefined;
+  if (typeof ml === 'string') {
+    const cleaned = ml.trim().toUpperCase();
+    if (cleaned === 'EVEN' || cleaned === 'EV' || cleaned === 'PK') return 2.0;
+    const parsed = parseFloat(cleaned);
+    if (isNaN(parsed) || parsed === 0) return undefined;
+    const dec = parsed > 0 ? 1 + parsed / 100 : 1 + 100 / Math.abs(parsed);
+    return Math.max(1.03, Math.round(dec * 100) / 100);
+  }
+  if (isNaN(ml) || ml === 0) return undefined;
   const dec = ml > 0 ? 1 + ml / 100 : 1 + 100 / Math.abs(ml);
-  return Math.max(1.05, Math.round(dec * 100) / 100);
+  return Math.max(1.03, Math.round(dec * 100) / 100);
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function extractEspnOdds(comp: any): Partial<MatchOdds> {
+function extractEspnOdds(comp: any, sport: 'football' | 'basketball'): Partial<MatchOdds> {
   const oddsObj = comp?.odds?.[0];
   if (!oddsObj) return {};
 
-  const homeMl = oddsObj?.homeTeamOdds?.moneyLine;
-  const awayMl = oddsObj?.awayTeamOdds?.moneyLine;
-  const drawMl = oddsObj?.drawOdds?.moneyLine;
+  let home = moneylineToDecimal(
+    oddsObj?.moneyline?.home?.close?.odds ??
+      oddsObj?.moneyline?.home?.open?.odds ??
+      oddsObj?.homeTeamOdds?.moneyLine
+  );
+  let away = moneylineToDecimal(
+    oddsObj?.moneyline?.away?.close?.odds ??
+      oddsObj?.moneyline?.away?.open?.odds ??
+      oddsObj?.awayTeamOdds?.moneyLine
+  );
+  const draw = moneylineToDecimal(
+    oddsObj?.moneyline?.draw?.close?.odds ??
+      oddsObj?.moneyline?.draw?.open?.odds ??
+      oddsObj?.drawOdds?.moneyLine
+  );
+
+  // For NBA, if moneyline isn't listed but spread is (e.g. HOU -16.5), derive accurate market odds from spread
+  if (
+    sport === 'basketball' &&
+    (!home || !away) &&
+    typeof oddsObj?.spread === 'number' &&
+    !isNaN(oddsObj.spread)
+  ) {
+    // Negative spread = home is favorite by |spread| points
+    const homeImplied = 1 / (1 + Math.exp(oddsObj.spread / 6.2));
+    const clampedH = Math.max(0.06, Math.min(0.94, homeImplied));
+    home = home ?? Math.max(1.03, Math.round((1 / (clampedH * 1.045)) * 100) / 100);
+    away = away ?? Math.max(1.03, Math.round((1 / ((1 - clampedH) * 1.045)) * 100) / 100);
+  }
+
   const overUnder =
     typeof oddsObj?.overUnder === 'number' ? oddsObj.overUnder : undefined;
 
+  let over25: number | undefined;
+  let under25: number | undefined;
+  const overLine = String(oddsObj?.total?.over?.close?.line ?? '').toLowerCase();
+  if (sport === 'football' && (overLine === 'o2.5' || overUnder === 2.5)) {
+    over25 = moneylineToDecimal(oddsObj?.total?.over?.close?.odds);
+    under25 = moneylineToDecimal(oddsObj?.total?.under?.close?.odds);
+  }
+
   return {
-    home: moneylineToDecimal(homeMl),
-    away: moneylineToDecimal(awayMl),
-    draw: moneylineToDecimal(drawMl),
+    home,
+    away,
+    draw,
+    over25,
+    under25,
     totalLine: overUnder,
   };
 }
@@ -442,7 +490,7 @@ async function fetchLeagueMatches(
 
       const homeTeam = parseTeam(homeComp, league.sport, standingsData.byTeamId);
       const awayTeam = parseTeam(awayComp, league.sport, standingsData.byTeamId);
-      const rawOdds = extractEspnOdds(comp);
+      const rawOdds = extractEspnOdds(comp, league.sport);
 
       const state = ev?.status?.type?.state;
       const status: Match['status'] =

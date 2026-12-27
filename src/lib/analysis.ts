@@ -257,11 +257,20 @@ export function analyzeFootballMatch(
     );
   }
 
-  // Anchor total expected goals to real bookmaker totalLine when provided, and enforce realistic football floor
+  // Anchor total expected goals to real bookmaker totalLine & 1X2 balance when provided
   let totalLambda = lambdaHome + lambdaAway;
+  if (rawOdds?.home && rawOdds?.away) {
+    const invH = 1 / rawOdds.home;
+    const invA = 1 / rawOdds.away;
+    const marketHomeShare = clamp(invH / (invH + invA), 0.22, 0.78);
+    const modelHomeShare = lambdaHome / (totalLambda || 1);
+    const blendedShare = modelHomeShare * 0.62 + marketHomeShare * 0.38;
+    lambdaHome = totalLambda * blendedShare;
+    lambdaAway = totalLambda * (1 - blendedShare);
+  }
   if (rawOdds?.totalLine && rawOdds.totalLine >= 1.5 && rawOdds.totalLine <= 4.5) {
     const marketImpliedTotal = rawOdds.totalLine + 0.08;
-    const blendedTotal = totalLambda * 0.58 + marketImpliedTotal * 0.42;
+    const blendedTotal = totalLambda * 0.52 + marketImpliedTotal * 0.48;
     const scale = blendedTotal / (totalLambda || 1);
     lambdaHome *= scale;
     lambdaAway *= scale;
@@ -271,8 +280,8 @@ export function analyzeFootballMatch(
     const scale = 2.1 / (totalLambda || 1);
     lambdaHome *= scale;
     lambdaAway *= scale;
-  } else if (totalLambda > 4.2) {
-    const scale = 4.2 / totalLambda;
+  } else if (totalLambda > 4.1) {
+    const scale = 4.1 / totalLambda;
     lambdaHome *= scale;
     lambdaAway *= scale;
   }
@@ -585,10 +594,22 @@ export function analyzeBasketballMatch(
   const homeForm = parseFormScore(home.form);
   const awayForm = parseFormScore(away.form);
 
-  const homeRating = clamp(homeRec * 0.68 + homeForm * 0.32 + 0.055, 0.15, 0.92);
-  const awayRating = clamp(awayRec * 0.68 + awayForm * 0.32, 0.15, 0.92);
+  const homeRating = clamp(homeRec * 0.72 + homeForm * 0.28 + 0.045, 0.12, 0.92);
+  const awayRating = clamp(awayRec * 0.72 + awayForm * 0.28, 0.12, 0.92);
 
-  const homeWinProb = clamp(homeRating / (homeRating + awayRating), 0.16, 0.86);
+  // Bill James Log5 formula for realistic basketball win probabilities
+  const log5Num = homeRating * (1 - awayRating);
+  const log5Den = log5Num + awayRating * (1 - homeRating);
+  const statHomeProb = clamp(log5Den > 0 ? log5Num / log5Den : 0.5, 0.08, 0.92);
+
+  // Blend with real bookmaker implied probability when live DraftKings/ESPN odds exist
+  let homeWinProb = statHomeProb;
+  if (rawOdds?.home && rawOdds?.away) {
+    const invH = 1 / rawOdds.home;
+    const invA = 1 / rawOdds.away;
+    const marketHomeProb = invH / (invH + invA);
+    homeWinProb = clamp(marketHomeProb * 0.62 + statHomeProb * 0.38, 0.06, 0.94);
+  }
   const awayWinProb = 1 - homeWinProb;
 
   const totalLine =
