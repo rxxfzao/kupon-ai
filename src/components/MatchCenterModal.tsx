@@ -550,7 +550,7 @@ export default function MatchCenterModal({
     >
       <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-[#2E3647] bg-[#101217] text-[#F4F6FA] shadow-2xl shadow-black/70">
         {/* Top Meta Bar */}
-        <div className="flex items-center justify-between gap-3 border-b border-[#1F2430] bg-[#161922] px-4 py-2.5">
+        <div className="shrink-0 flex items-center justify-between gap-3 border-b border-[#1F2430] bg-[#161922] px-4 py-2.5">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <span className="rounded border border-[#2E3647] bg-[#08090C] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#8E97A8]">
               {match.countryCode}
@@ -592,7 +592,7 @@ export default function MatchCenterModal({
         </div>
 
         {/* Matchup Headline */}
-        <div className="border-b border-[#1F2430] bg-[#101217] px-4 py-4">
+        <div className="shrink-0 border-b border-[#1F2430] bg-[#101217] px-4 py-3.5 sm:py-4">
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-6">
             {/* Home */}
             <div className="flex items-center justify-end gap-3 text-right min-w-0">
@@ -726,7 +726,7 @@ export default function MatchCenterModal({
         </div>
 
         {/* 4 Terminal Tabs */}
-        <div className="flex items-center overflow-x-auto border-b border-[#1F2430] bg-[#08090C] px-4 no-scrollbar">
+        <div className="shrink-0 flex items-center overflow-x-auto border-b border-[#1F2430] bg-[#08090C] px-4 no-scrollbar">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -753,7 +753,7 @@ export default function MatchCenterModal({
         </div>
 
         {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 bg-[#101217]">
+        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4 bg-[#101217]">
           {/* TAB 1: MODEL & SKOR MATRİSİ */}
           {activeTab === 'model' && (
             <>
