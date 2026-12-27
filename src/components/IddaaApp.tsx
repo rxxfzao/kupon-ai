@@ -1411,15 +1411,6 @@ export default function IddaaApp({
                         activeRing: 'border-[#F59E0B]/60 bg-[#141920]',
                       },
                       {
-                        id: 'bomba5' as const,
-                        label: 'Sürpriz',
-                        count: presetKits.bomba5.picks.length,
-                        odds: presetKits.bomba5.totalOdds,
-                        bar: 'bg-[#EC4899]',
-                        oddText: 'text-[#F472B6]',
-                        activeRing: 'border-[#EC4899]/60 bg-[#141920]',
-                      },
-                      {
                         id: 'ellilik' as const,
                         label: "50'lik",
                         count: presetKits.ellilik.picks.length,
@@ -1436,6 +1427,15 @@ export default function IddaaApp({
                         bar: 'bg-[#EF4444]',
                         oddText: 'text-[#EF4444]',
                         activeRing: 'border-[#EF4444]/60 bg-[#141920]',
+                      },
+                      {
+                        id: 'bomba5' as const,
+                        label: 'Sürpriz',
+                        count: presetKits.bomba5.picks.length,
+                        odds: presetKits.bomba5.totalOdds,
+                        bar: 'bg-[#EC4899]',
+                        oddText: 'text-[#F472B6]',
+                        activeRing: 'border-[#EC4899]/60 bg-[#141920]',
                       },
                       {
                         id: 'cilgin5' as const,
