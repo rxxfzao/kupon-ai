@@ -1,42 +1,35 @@
 import type { Metadata, Viewport } from 'next';
-import { Fraunces, IBM_Plex_Mono, IBM_Plex_Sans } from 'next/font/google';
+import { JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 
-const fraunces = Fraunces({
+const plusJakarta = Plus_Jakarta_Sans({
   subsets: ['latin', 'latin-ext'],
-  weight: ['600', '700', '800'],
-  variable: '--font-serif-display',
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-plus-jakarta',
   display: 'swap',
 });
 
-const ibmPlexSans = IBM_Plex_Sans({
+const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin', 'latin-ext'],
   weight: ['400', '500', '600', '700'],
-  variable: '--font-sans-ui',
-  display: 'swap',
-});
-
-const ibmPlexMono = IBM_Plex_Mono({
-  subsets: ['latin', 'latin-ext'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-mono-data',
+  variable: '--font-jetbrains-mono',
   display: 'swap',
 });
 
 export const metadata: Metadata = {
-  title: 'SAHA — İstatistiksel İddaa Masası',
+  title: 'KUPON PRO — İstatistiksel İddaa & Maç Analiz Terminali',
   description:
     'Dixon-Coles xG skor matrisi, canlı bülten, özel oran EV hesaplayıcı, Monte Carlo kupon simülasyonu ve kasa takibi.',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'default',
-    title: 'SAHA',
+    statusBarStyle: 'black-translucent',
+    title: 'KUPON PRO',
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#F3EFE6',
+  themeColor: '#08090C',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
@@ -50,9 +43,9 @@ export default function RootLayout({
   return (
     <html
       lang="tr"
-      className={`${fraunces.variable} ${ibmPlexSans.variable} ${ibmPlexMono.variable}`}
+      className={`dark ${plusJakarta.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-screen bg-[#F3EFE6] font-sans text-[#141614] antialiased selection:bg-[#0F4C3A]/20 selection:text-[#141614]">
+      <body className="min-h-screen bg-[#08090C] font-sans text-[#F4F6FA] antialiased selection:bg-[#22C55E]/25 selection:text-[#F4F6FA]">
         {children}
       </body>
     </html>

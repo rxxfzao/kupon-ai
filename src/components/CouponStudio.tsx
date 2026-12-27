@@ -168,44 +168,44 @@ export default function CouponStudio({
 
   const riskBarColor =
     analysis.riskScore < 40
-      ? 'bg-[#0F4C3A]'
+      ? 'bg-[#22C55E]'
       : analysis.riskScore < 70
-      ? 'bg-[#B4690E]'
-      : 'bg-[#C8321E]';
+      ? 'bg-[#F59E0B]'
+      : 'bg-[#EF4444]';
 
-  const riskStampStyle =
+  const riskBadgeStyle =
     analysis.riskScore < 40
-      ? 'border-[#0F4C3A] text-[#0F4C3A] bg-[#0F4C3A]/5'
+      ? 'border-[#22C55E]/40 text-[#22C55E] bg-[#22C55E]/10'
       : analysis.riskScore < 70
-      ? 'border-[#B4690E] text-[#B4690E] bg-[#B4690E]/8'
-      : 'border-[#C8321E] text-[#C8321E] bg-[#C8321E]/8';
+      ? 'border-[#F59E0B]/40 text-[#F59E0B] bg-[#F59E0B]/10'
+      : 'border-[#EF4444]/40 text-[#EF4444] bg-[#EF4444]/10';
 
   const studioBody = (
-    <div className="flex h-full flex-col bg-[#FFFDF5] text-[#141614]">
-      {/* Stamped Paper Ticket Header */}
-      <div className="border-b-2 border-dashed border-[#141614]/30 bg-[#F3EFE6]/60 px-4 py-3">
+    <div className="flex h-full flex-col bg-[#101217] text-[#F4F6FA]">
+      {/* Terminal Studio Header */}
+      <div className="border-b border-[#1F2430] bg-[#161922]/60 px-4 py-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Receipt className="h-4 w-4 text-[#0F4C3A]" />
+            <Receipt className="h-4 w-4 text-[#22C55E]" />
             <div>
-              <div className="font-serif text-sm font-bold tracking-tight text-[#141614]">
-                İDDAA KUPONU
+              <div className="text-sm font-bold tracking-tight text-[#F4F6FA]">
+                Kupon Stüdyosu
               </div>
-              <div className="font-mono text-[9.5px] uppercase tracking-widest text-[#767C74]">
-                SAHA • SİSTEM & MONTE CARLO
+              <div className="font-mono text-[9.5px] uppercase tracking-wider text-[#5A6376]">
+                KUPON PRO • SİSTEM &amp; MONTE CARLO
               </div>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-[2px] border border-[#141614] bg-[#0F4C3A] px-1.5 font-mono text-[11px] font-bold text-[#FCFBF7] tabular-nums">
+            <span className="inline-flex h-6 min-w-6 items-center justify-center rounded bg-[#22C55E] px-1.5 font-mono text-[11px] font-bold text-[#08090C] tabular-nums">
               {selections.length}
             </span>
             {selections.length > 0 && (
               <button
                 type="button"
                 onClick={onClearAll}
-                className="inline-flex h-6 items-center gap-1 rounded-[2px] border border-[#D4CCBC] bg-[#FCFBF7] px-2 text-[10.5px] font-semibold text-[#4A504A] transition-colors hover:border-[#C8321E] hover:text-[#C8321E]"
+                className="inline-flex h-6 items-center gap-1 rounded border border-[#1F2430] bg-[#08090C] px-2 text-[10.5px] font-semibold text-[#8E97A8] transition-colors hover:border-[#EF4444]/50 hover:text-[#EF4444]"
               >
                 <Trash2 className="h-3 w-3" />
                 Temizle
@@ -216,7 +216,7 @@ export default function CouponStudio({
                 type="button"
                 onClick={() => setMobileOpen(false)}
                 aria-label="Kuponu kapat"
-                className="flex h-7 w-7 items-center justify-center rounded-[2px] border border-[#141614] bg-[#FCFBF7] text-[#141614] lg:hidden"
+                className="flex h-7 w-7 items-center justify-center rounded border border-[#1F2430] bg-[#08090C] text-[#8E97A8] hover:text-[#F4F6FA] lg:hidden"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -225,34 +225,34 @@ export default function CouponStudio({
         </div>
       </div>
 
-      {/* Scrollable Ticket Content */}
+      {/* Scrollable Content */}
       <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5">
         {selections.length === 0 ? (
-          <div className="rounded-[2px] border border-dashed border-[#141614]/35 bg-[#F3EFE6]/50 px-4 py-10 text-center">
-            <Receipt className="mx-auto h-6 w-6 text-[#767C74]" />
-            <div className="mt-2 font-serif text-sm font-bold text-[#141614]">
-              Kupon Kağıdı Boş
+          <div className="rounded-md border border-[#1F2430] bg-[#08090C] px-4 py-10 text-center">
+            <Receipt className="mx-auto h-6 w-6 text-[#5A6376]" />
+            <div className="mt-2 text-sm font-bold text-[#F4F6FA]">
+              Kupon Boş
             </div>
-            <p className="mt-1 text-[11.5px] leading-relaxed text-[#4A504A]">
+            <p className="mt-1 text-[11.5px] leading-relaxed text-[#8E97A8]">
               Bültendeki oran kutularına tıklayarak maç ekle veya üstteki hazır kurgulardan birini kupona aktar.
             </p>
           </div>
         ) : (
           <>
             {/* Selected Legs */}
-            <div className="divide-y divide-dashed divide-[#141614]/20 rounded-[2px] border border-[#D4CCBC] bg-[#FCFBF7]">
+            <div className="divide-y divide-[#1F2430] rounded-md border border-[#1F2430] bg-[#08090C]">
               {selections.map((sel) => (
                 <div
                   key={sel.matchId}
-                  className="p-2.5 transition-colors hover:bg-[#E9E3D5]/35"
+                  className="p-2.5 transition-colors hover:bg-[#161922]/60"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className="rounded-[2px] border border-[#D4CCBC] bg-[#F3EFE6] px-1 py-[0.5px] font-mono text-[9px] font-bold text-[#4A504A]">
+                        <span className="rounded border border-[#1F2430] bg-[#101217] px-1 py-[0.5px] font-mono text-[9px] font-bold text-[#8E97A8]">
                           {sel.countryCode}
                         </span>
-                        <span className="truncate text-[10px] font-medium text-[#767C74]">
+                        <span className="truncate text-[10px] font-medium text-[#5A6376]">
                           {sel.leagueName}
                           {sel.matchDate ? ` • ${formatLegDate(sel.matchDate)}` : ''}
                         </span>
@@ -260,7 +260,7 @@ export default function CouponStudio({
                       <button
                         type="button"
                         onClick={() => onOpenMatchById?.(sel.matchId)}
-                        className="mt-0.5 block truncate text-left text-xs font-semibold text-[#141614] hover:text-[#0F4C3A] hover:underline"
+                        className="mt-0.5 block truncate text-left text-xs font-semibold text-[#F4F6FA] hover:text-[#22C55E] transition-colors"
                       >
                         {sel.matchName}
                       </button>
@@ -269,7 +269,7 @@ export default function CouponStudio({
                       type="button"
                       onClick={() => onRemoveSelection(sel.matchId)}
                       aria-label="Seçimi kaldır"
-                      className="rounded-[2px] p-1 text-[#767C74] transition-colors hover:bg-[#E9E3D5] hover:text-[#C8321E]"
+                      className="rounded p-1 text-[#5A6376] transition-colors hover:bg-[#161922] hover:text-[#EF4444]"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -277,20 +277,20 @@ export default function CouponStudio({
 
                   <div className="mt-1.5 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="truncate rounded-[2px] border border-[#0F4C3A] bg-[#0F4C3A]/10 px-1.5 py-0.5 text-[11px] font-bold text-[#0F4C3A]">
+                      <span className="truncate rounded border border-[#22C55E]/35 bg-[#22C55E]/10 px-1.5 py-0.5 text-[11px] font-bold text-[#22C55E]">
                         {sel.market}
                       </span>
                       {sel.isCustomOdd && (
-                        <span className="shrink-0 rounded-[2px] border border-[#1D4ED8]/40 bg-[#1D4ED8]/10 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#1D4ED8]">
+                        <span className="shrink-0 rounded border border-[#38BDF8]/35 bg-[#38BDF8]/10 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#38BDF8]">
                           Özel Oran
                         </span>
                       )}
                     </div>
                     <div className="flex items-center gap-2 shrink-0 font-mono tabular-nums">
-                      <span className="text-[10px] text-[#767C74]">
+                      <span className="text-[10px] text-[#5A6376]">
                         %{sel.probability}
                       </span>
-                      <span className="text-xs font-bold text-[#141614]">
+                      <span className="text-xs font-bold text-[#F4F6FA]">
                         {sel.odds.toFixed(2)}
                       </span>
                     </div>
@@ -299,10 +299,10 @@ export default function CouponStudio({
               ))}
             </div>
 
-            {/* Perforated Totals & Stake Slip */}
-            <div className="rounded-[2px] border-[1.5px] border-[#141614] bg-[#FCFBF7] p-3 space-y-2.5">
+            {/* Totals & Stake Box */}
+            <div className="rounded-md border border-[#1F2430] bg-[#08090C] p-3 space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#4A504A]">
+                <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#8E97A8]">
                   MİSLİ (TL)
                 </span>
                 <div className="flex items-center gap-1">
@@ -311,10 +311,10 @@ export default function CouponStudio({
                       key={preset}
                       type="button"
                       onClick={() => onChangeStake(preset)}
-                      className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums transition-colors ${
+                      className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums transition-colors ${
                         stake === preset
-                          ? 'border-[#0F4C3A] bg-[#0F4C3A] text-[#FCFBF7]'
-                          : 'border-[#D4CCBC] bg-[#F3EFE6] text-[#4A504A] hover:border-[#141614]'
+                          ? 'border-[#22C55E] bg-[#22C55E] text-[#08090C]'
+                          : 'border-[#1F2430] bg-[#101217] text-[#8E97A8] hover:border-[#2E3647] hover:text-[#F4F6FA]'
                       }`}
                     >
                       {preset}
@@ -333,27 +333,27 @@ export default function CouponStudio({
                     const v = parseInt(e.target.value, 10);
                     onChangeStake(Number.isFinite(v) && v > 0 ? v : 0);
                   }}
-                  className="h-9 w-full rounded-[2px] border border-[#141614]/40 bg-[#FFFDF5] pl-3 pr-10 font-mono text-sm font-bold text-[#141614] tabular-nums outline-none focus:border-[#0F4C3A]"
+                  className="h-9 w-full rounded border border-[#1F2430] bg-[#101217] pl-3 pr-10 font-mono text-sm font-bold text-[#F4F6FA] tabular-nums outline-none focus:border-[#22C55E]"
                 />
-                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[11px] font-semibold text-[#767C74]">
+                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[11px] font-semibold text-[#5A6376]">
                   TL
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 border-t-2 border-dashed border-[#141614]/25 pt-2.5">
+              <div className="grid grid-cols-2 gap-2 border-t border-[#1F2430] pt-2.5">
                 <div>
-                  <div className="font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#767C74]">
+                  <div className="font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#5A6376]">
                     TOPLAM ORAN
                   </div>
-                  <div className="mt-0.5 font-mono text-base font-bold text-[#141614] tabular-nums">
+                  <div className="mt-0.5 font-mono text-base font-bold text-[#F4F6FA] tabular-nums">
                     {analysis.totalOdds.toFixed(2)}
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#767C74]">
+                  <div className="font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#5A6376]">
                     TAHMİNİ KAZANÇ
                   </div>
-                  <div className="mt-0.5 font-mono text-base font-bold text-[#0F4C3A] tabular-nums">
+                  <div className="mt-0.5 font-mono text-base font-bold text-[#22C55E] tabular-nums">
                     {analysis.potentialPayout.toLocaleString('tr-TR', {
                       minimumFractionDigits: 0,
                       maximumFractionDigits: 2,
@@ -364,38 +364,38 @@ export default function CouponStudio({
               </div>
             </div>
 
-            {/* Monte Carlo 10.000 Simulation & Ink Stamp */}
-            <div className="rounded-[2px] border border-[#D4CCBC] bg-[#F3EFE6]/70 p-3 space-y-2.5">
+            {/* Monte Carlo 10.000 Simulation */}
+            <div className="rounded-md border border-[#1F2430] bg-[#08090C] p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
-                  <Activity className="h-3.5 w-3.5 text-[#0F4C3A]" />
-                  <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#141614]">
+                  <Activity className="h-3.5 w-3.5 text-[#22C55E]" />
+                  <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#F4F6FA]">
                     Monte Carlo
                   </span>
                 </div>
-                <span className="font-mono text-[10px] text-[#767C74] tabular-nums">
+                <span className="font-mono text-[10px] text-[#5A6376] tabular-nums">
                   {analysis.simulation.iterations.toLocaleString('tr-TR')} Simülasyon
                 </span>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
-                <div className="rounded-[2px] border border-[#D4CCBC] bg-[#FCFBF7] p-2">
-                  <div className="text-[10px] font-medium text-[#767C74]">
+                <div className="rounded border border-[#1F2430] bg-[#101217] p-2">
+                  <div className="text-[10px] font-medium text-[#5A6376]">
                     Tutma Olasılığı
                   </div>
-                  <div className="mt-0.5 font-mono text-sm font-bold text-[#141614] tabular-nums">
+                  <div className="mt-0.5 font-mono text-sm font-bold text-[#F4F6FA] tabular-nums">
                     %{analysis.simulation.hitProbability.toFixed(1)}
                   </div>
                 </div>
-                <div className="rounded-[2px] border border-[#D4CCBC] bg-[#FCFBF7] p-2">
-                  <div className="text-[10px] font-medium text-[#767C74]">
+                <div className="rounded border border-[#1F2430] bg-[#101217] p-2">
+                  <div className="text-[10px] font-medium text-[#5A6376]">
                     Beklenen ROI
                   </div>
                   <div
                     className={`mt-0.5 font-mono text-sm font-bold tabular-nums ${
                       analysis.simulation.expectedRoiPct >= 0
-                        ? 'text-[#0F4C3A]'
-                        : 'text-[#C8321E]'
+                        ? 'text-[#22C55E]'
+                        : 'text-[#EF4444]'
                     }`}
                   >
                     {analysis.simulation.expectedRoiPct >= 0 ? '+' : ''}
@@ -404,19 +404,19 @@ export default function CouponStudio({
                 </div>
               </div>
 
-              {/* Risk Ink Stamp + Meter */}
+              {/* Risk Meter */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-medium text-[#4A504A]">
+                  <span className="text-[11px] font-medium text-[#8E97A8]">
                     Risk Derecesi
                   </span>
                   <span
-                    className={`border-2 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-widest tabular-nums ${riskStampStyle}`}
+                    className={`rounded border px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider tabular-nums ${riskBadgeStyle}`}
                   >
                     {analysis.riskLabel} • {analysis.riskScore}/100
                   </span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-[1px] bg-[#D4CCBC]">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#1F2430]">
                   <div
                     className={`h-full transition-all ${riskBarColor}`}
                     style={{ width: `${analysis.riskScore}%` }}
@@ -426,20 +426,20 @@ export default function CouponStudio({
 
               {/* Weakest Link */}
               {analysis.weakestLink && (
-                <div className="rounded-[2px] border border-[#B4690E]/50 bg-[#B4690E]/8 p-2.5">
-                  <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#B4690E]">
+                <div className="rounded border border-[#F59E0B]/35 bg-[#F59E0B]/10 p-2.5">
+                  <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#F59E0B]">
                     <AlertTriangle className="h-3 w-3 shrink-0" />
                     En Kırılgan Maç
                   </div>
                   <div className="mt-1 flex items-center justify-between gap-2 text-xs">
-                    <span className="truncate font-semibold text-[#141614]">
+                    <span className="truncate font-semibold text-[#F4F6FA]">
                       {analysis.weakestLink.matchName}
                     </span>
-                    <span className="shrink-0 font-mono text-[11px] font-bold text-[#B4690E] tabular-nums">
+                    <span className="shrink-0 font-mono text-[11px] font-bold text-[#F59E0B] tabular-nums">
                       %{analysis.weakestLink.probability}
                     </span>
                   </div>
-                  <div className="mt-0.5 text-[11px] text-[#4A504A]">
+                  <div className="mt-0.5 text-[11px] text-[#8E97A8]">
                     {analysis.weakestLink.market} ({analysis.weakestLink.odds.toFixed(2)}) —{' '}
                     {analysis.weakestLink.reason}
                   </div>
@@ -449,24 +449,24 @@ export default function CouponStudio({
 
             {/* System Bet Protection Box (3+ matches) */}
             {analysis.simulation.systemBreakdown && (
-              <div className="rounded-[2px] border border-[#0F4C3A]/45 bg-[#0F4C3A]/6 p-3">
+              <div className="rounded-md border border-[#22C55E]/30 bg-[#22C55E]/5 p-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
-                    <ShieldCheck className="h-3.5 w-3.5 text-[#0F4C3A]" />
-                    <span className="text-[11px] font-bold text-[#141614]">
+                    <ShieldCheck className="h-3.5 w-3.5 text-[#22C55E]" />
+                    <span className="text-[11px] font-bold text-[#F4F6FA]">
                       {analysis.simulation.systemBreakdown.systemLabel} Koruma
                     </span>
                   </div>
-                  <span className="font-mono text-[10.5px] font-bold text-[#0F4C3A] tabular-nums">
+                  <span className="font-mono text-[10.5px] font-bold text-[#22C55E] tabular-nums">
                     %{analysis.simulation.systemBreakdown.probAtLeastNMinus1.toFixed(1)} Şans
                   </span>
                 </div>
                 <div className="mt-2 grid grid-cols-2 gap-2 font-mono text-[11px] tabular-nums">
-                  <div className="rounded-[2px] border border-[#D4CCBC] bg-[#FCFBF7] p-2">
-                    <div className="font-sans text-[10px] text-[#767C74]">
+                  <div className="rounded border border-[#1F2430] bg-[#08090C] p-2">
+                    <div className="font-sans text-[10px] text-[#5A6376]">
                       1 Maç Yatsa Min.
                     </div>
-                    <div className="mt-0.5 font-bold text-[#141614]">
+                    <div className="mt-0.5 font-bold text-[#F4F6FA]">
                       {analysis.simulation.systemBreakdown.minReturnIfOneMisses.toLocaleString(
                         'tr-TR',
                         { maximumFractionDigits: 0 }
@@ -474,12 +474,12 @@ export default function CouponStudio({
                       TL
                     </div>
                   </div>
-                  <div className="rounded-[2px] border border-[#D4CCBC] bg-[#FCFBF7] p-2">
-                    <div className="font-sans text-[10px] text-[#767C74]">
+                  <div className="rounded border border-[#1F2430] bg-[#08090C] p-2">
+                    <div className="font-sans text-[10px] text-[#5A6376]">
                       {analysis.simulation.systemBreakdown.comboCount} Kolon ×{' '}
                       {analysis.simulation.systemBreakdown.stakePerCombo} TL
                     </div>
-                    <div className="mt-0.5 font-bold text-[#0F4C3A]">
+                    <div className="mt-0.5 font-bold text-[#22C55E]">
                       Max{' '}
                       {analysis.simulation.systemBreakdown.maxReturnIfAllHit.toLocaleString(
                         'tr-TR',
@@ -493,16 +493,16 @@ export default function CouponStudio({
             )}
 
             {/* AI Kupon Denetimi */}
-            <div className="rounded-[2px] border border-[#D4CCBC] bg-[#FCFBF7] p-3 space-y-2.5">
+            <div className="rounded-md border border-[#1F2430] bg-[#08090C] p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#4A504A]">
+                <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#8E97A8]">
                   AI Kupon Denetimi
                 </span>
                 <button
                   type="button"
                   onClick={handleRunAIAudit}
                   disabled={aiLoading}
-                  className="inline-flex items-center gap-1 rounded-[2px] border border-[#141614] bg-[#F3EFE6] px-2.5 py-1 text-[11px] font-semibold text-[#141614] transition-colors hover:bg-[#141614] hover:text-[#FCFBF7] disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded border border-[#2E3647] bg-[#161922] px-2.5 py-1 text-[11px] font-semibold text-[#F4F6FA] transition-colors hover:border-[#22C55E]/60 hover:text-[#22C55E] disabled:opacity-50"
                 >
                   {aiLoading ? (
                     <Loader2 className="h-3 w-3 animate-spin" />
@@ -514,26 +514,26 @@ export default function CouponStudio({
               </div>
 
               {aiError && (
-                <div className="text-[11px] font-medium text-[#C8321E]">{aiError}</div>
+                <div className="text-[11px] font-medium text-[#EF4444]">{aiError}</div>
               )}
 
               {aiAudit && (
-                <div className="space-y-2 border-t border-dashed border-[#141614]/20 pt-2.5 text-[11px]">
+                <div className="space-y-2 border-t border-[#1F2430] pt-2.5 text-[11px]">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-[2px] border border-[#0F4C3A] bg-[#0F4C3A]/10 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#0F4C3A]">
+                    <span className="rounded border border-[#22C55E]/40 bg-[#22C55E]/10 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#22C55E]">
                       {aiAudit.verdictBadge}
                     </span>
-                    <span className="font-mono text-[10px] text-[#767C74]">
+                    <span className="font-mono text-[10px] text-[#5A6376]">
                       {aiAudit.engine}
                     </span>
                   </div>
-                  <p className="leading-relaxed text-[#141614]">{aiAudit.scenario}</p>
-                  <div className="rounded-[2px] border-l-2 border-l-[#0F4C3A] bg-[#F3EFE6] p-2 text-[#4A504A]">
-                    <span className="font-bold text-[#0F4C3A]">Öneri: </span>
+                  <p className="leading-relaxed text-[#F4F6FA]">{aiAudit.scenario}</p>
+                  <div className="rounded border-l-2 border-l-[#22C55E] bg-[#101217] p-2 text-[#8E97A8]">
+                    <span className="font-bold text-[#22C55E]">Öneri: </span>
                     {aiAudit.primaryPick}
                   </div>
-                  <div className="rounded-[2px] border-l-2 border-l-[#C8321E] bg-[#F3EFE6] p-2 text-[#4A504A]">
-                    <span className="font-bold text-[#C8321E]">Risk: </span>
+                  <div className="rounded border-l-2 border-l-[#EF4444] bg-[#101217] p-2 text-[#8E97A8]">
+                    <span className="font-bold text-[#EF4444]">Risk: </span>
                     {aiAudit.trapWarning}
                   </div>
                 </div>
@@ -547,14 +547,14 @@ export default function CouponStudio({
                 placeholder="Kupon adı"
                 value={couponName}
                 onChange={(e) => setCouponName(e.target.value)}
-                className="h-8 rounded-[2px] border border-[#D4CCBC] bg-[#FCFBF7] px-2.5 text-xs text-[#141614] placeholder-[#767C74] outline-none focus:border-[#0F4C3A]"
+                className="h-8 rounded border border-[#1F2430] bg-[#08090C] px-2.5 text-xs text-[#F4F6FA] placeholder-[#5A6376] outline-none focus:border-[#22C55E]"
               />
               <input
                 type="text"
                 placeholder="Hazırlayan"
                 value={authorName}
                 onChange={(e) => setAuthorName(e.target.value)}
-                className="h-8 rounded-[2px] border border-[#D4CCBC] bg-[#FCFBF7] px-2.5 text-xs text-[#141614] placeholder-[#767C74] outline-none focus:border-[#0F4C3A]"
+                className="h-8 rounded border border-[#1F2430] bg-[#08090C] px-2.5 text-xs text-[#F4F6FA] placeholder-[#5A6376] outline-none focus:border-[#22C55E]"
               />
             </div>
 
@@ -563,16 +563,16 @@ export default function CouponStudio({
               <button
                 type="button"
                 onClick={handleCopyWhatsApp}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[2px] border-[1.5px] border-[#141614] bg-[#FCFBF7] px-3 text-xs font-semibold text-[#141614] transition-colors hover:bg-[#E9E3D5]"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded border border-[#1F2430] bg-[#08090C] px-3 text-xs font-semibold text-[#F4F6FA] transition-colors hover:border-[#2E3647] hover:bg-[#161922]"
               >
                 {copied ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-[#0F4C3A]" />
-                    <span className="text-[#0F4C3A]">Kopyalandı</span>
+                    <Check className="h-3.5 w-3.5 text-[#22C55E]" />
+                    <span className="text-[#22C55E]">Kopyalandı</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="h-3.5 w-3.5 text-[#4A504A]" />
+                    <Copy className="h-3.5 w-3.5 text-[#8E97A8]" />
                     WhatsApp
                   </>
                 )}
@@ -581,7 +581,7 @@ export default function CouponStudio({
               <button
                 type="button"
                 onClick={handleSave}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[2px] border-[1.5px] border-[#141614] bg-[#0F4C3A] px-3 text-xs font-bold text-[#FCFBF7] shadow-[2px_2px_0_#141614] transition-transform hover:-translate-y-[1px] active:translate-y-0"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded bg-[#22C55E] px-3 text-xs font-bold text-[#08090C] transition-colors hover:bg-[#22C55E]/90"
               >
                 {savedNotice ? (
                   <>
@@ -604,51 +604,51 @@ export default function CouponStudio({
 
   return (
     <>
-      {/* Desktop Sticky Paper Ticket Sidebar */}
-      <aside className="hidden lg:block lg:w-[360px] shrink-0 sticky top-[20px]">
-        <div className="max-h-[calc(100vh-40px)] overflow-hidden rounded-[2px] border-[1.5px] border-[#141614] bg-[#FFFDF5] shadow-[2px_2px_0_#141614]">
+      {/* Desktop Sticky Sidebar */}
+      <aside className="hidden lg:block lg:w-[360px] shrink-0 sticky top-[104px]">
+        <div className="max-h-[calc(100vh-120px)] overflow-hidden rounded-lg border border-[#1F2430] bg-[#101217]">
           {studioBody}
         </div>
       </aside>
 
-      {/* Mobile Floating Ticket Bar */}
+      {/* Mobile Floating Bar */}
       <div className="fixed bottom-4 left-1/2 z-40 w-[calc(100%-24px)] max-w-md -translate-x-1/2 lg:hidden">
         <button
           type="button"
           onClick={() => setMobileOpen(true)}
-          className="flex w-full items-center justify-between rounded-[2px] border-[1.5px] border-[#141614] bg-[#FFFDF5] px-4 py-3 shadow-[3px_3px_0_#141614]"
+          className="flex w-full items-center justify-between rounded-lg border border-[#2E3647] bg-[#101217]/95 px-4 py-3 backdrop-blur-md shadow-lg shadow-black/50"
         >
           <div className="flex items-center gap-2.5">
-            <span className="flex h-6 w-6 items-center justify-center rounded-[2px] bg-[#0F4C3A] font-mono text-xs font-bold text-[#FCFBF7] tabular-nums">
+            <span className="flex h-6 w-6 items-center justify-center rounded bg-[#22C55E] font-mono text-xs font-bold text-[#08090C] tabular-nums">
               {selections.length}
             </span>
             <div className="text-left">
-              <div className="font-serif text-xs font-bold text-[#141614]">
-                İDDAA KUPONU
+              <div className="text-xs font-bold text-[#F4F6FA]">
+                Kupon Stüdyosu
               </div>
-              <div className="font-mono text-[11px] text-[#4A504A] tabular-nums">
+              <div className="font-mono text-[11px] text-[#8E97A8] tabular-nums">
                 {selections.length > 0
                   ? `${analysis.totalOdds.toFixed(2)} Oran • ${analysis.potentialPayout.toLocaleString('tr-TR', { maximumFractionDigits: 0 })} TL`
                   : 'Henüz maç eklenmedi'}
               </div>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-[2px] border border-[#141614] bg-[#F3EFE6] px-2.5 py-1 text-xs font-semibold text-[#141614]">
+          <span className="inline-flex items-center gap-1 rounded border border-[#1F2430] bg-[#161922] px-2.5 py-1 text-xs font-semibold text-[#F4F6FA]">
             Aç
-            <ChevronUp className="h-3.5 w-3.5 text-[#0F4C3A]" />
+            <ChevronUp className="h-3.5 w-3.5 text-[#22C55E]" />
           </span>
         </button>
       </div>
 
-      {/* Mobile Full-Height Paper Slip Drawer */}
+      {/* Mobile Full-Height Drawer */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-50 flex flex-col justify-end bg-[#141614]/60 backdrop-blur-[2px] lg:hidden"
+          className="fixed inset-0 z-50 flex flex-col justify-end bg-black/75 backdrop-blur-sm lg:hidden"
           onClick={(e) => {
             if (e.target === e.currentTarget) setMobileOpen(false);
           }}
         >
-          <div className="h-[88vh] w-full overflow-hidden rounded-t-[4px] border-t-2 border-[#141614] bg-[#FFFDF5]">
+          <div className="h-[88vh] w-full overflow-hidden rounded-t-xl border-t border-[#2E3647] bg-[#101217]">
             {studioBody}
           </div>
         </div>

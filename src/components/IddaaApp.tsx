@@ -87,19 +87,6 @@ function formatShortTime(iso: string): string {
   return d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
 }
 
-function formatMastheadDate(iso: string): string {
-  const d = new Date(iso);
-  const target = Number.isNaN(d.getTime()) ? new Date() : d;
-  return target
-    .toLocaleDateString('tr-TR', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-      weekday: 'long',
-    })
-    .toLocaleUpperCase('tr-TR');
-}
-
 function formatExplicitMatchTime(match: Match): string {
   if (match.status === 'live') {
     const clean = match.statusDetail
@@ -163,12 +150,12 @@ function BankrollCurveChart({ coupons }: { coupons: SavedCoupon[] }) {
 
   if (settled.length === 0) {
     return (
-      <div className="flex h-44 flex-col items-center justify-center rounded-[2px] border border-dashed border-[#141614]/35 bg-[#FCFBF7] px-4 text-center">
-        <TrendingUp className="h-5 w-5 text-[#767C74]" />
-        <div className="mt-2 font-serif text-sm font-bold text-[#141614]">
+      <div className="flex h-44 flex-col items-center justify-center rounded-lg border border-[#1F2430] bg-[#101217] px-4 text-center">
+        <TrendingUp className="h-5 w-5 text-[#5A6376]" />
+        <div className="mt-2 text-sm font-bold text-[#F4F6FA]">
           Kasa Eğrisi İçin Sonuçlanmış Kupon Yok
         </div>
-        <p className="mt-1 max-w-sm text-[11.5px] text-[#4A504A]">
+        <p className="mt-1 max-w-sm text-[11.5px] text-[#8E97A8]">
           Kaydettiğin kuponları &quot;Tuttu&quot; veya &quot;Yattı&quot; olarak işaretlediğinde kümülatif net kâr grafiği otomatik oluşur.
         </p>
       </div>
@@ -196,7 +183,7 @@ function BankrollCurveChart({ coupons }: { coupons: SavedCoupon[] }) {
 
   const zeroY = getY(0);
   const lastProfit = points[points.length - 1].profit;
-  const strokeColor = lastProfit >= 0 ? '#0F4C3A' : '#C8321E';
+  const strokeColor = lastProfit >= 0 ? '#22C55E' : '#EF4444';
 
   const polylinePts = points
     .map((p, i) => `${getX(i).toFixed(1)},${getY(p.profit).toFixed(1)}`)
@@ -212,14 +199,14 @@ function BankrollCurveChart({ coupons }: { coupons: SavedCoupon[] }) {
   ].join(' ');
 
   return (
-    <div className="rounded-[2px] border-[1.5px] border-[#141614] bg-[#FCFBF7] p-4 shadow-[2px_2px_0_#141614]">
+    <div className="rounded-lg border border-[#1F2430] bg-[#101217] p-4">
       <div className="mb-2 flex items-center justify-between">
-        <span className="font-serif text-sm font-bold text-[#141614]">
+        <span className="text-sm font-bold text-[#F4F6FA]">
           Kümülatif Kasa Eğrisi (Net Kâr / Zarar)
         </span>
         <span
           className={`font-mono text-xs font-bold tabular-nums ${
-            lastProfit >= 0 ? 'text-[#0F4C3A]' : 'text-[#C8321E]'
+            lastProfit >= 0 ? 'text-[#22C55E]' : 'text-[#EF4444]'
           }`}
         >
           {lastProfit >= 0 ? '+' : ''}
@@ -227,104 +214,105 @@ function BankrollCurveChart({ coupons }: { coupons: SavedCoupon[] }) {
         </span>
       </div>
 
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        className="h-44 w-full overflow-visible"
-        role="img"
-        aria-label="Kasa kâr zarar eğrisi"
-      >
-        {/* Horizontal reference lines */}
-        <line
-          x1={padX}
-          y1={padY}
-          x2={width - padX}
-          y2={padY}
-          stroke="#D4CCBC"
-          strokeDasharray="3 3"
-        />
-        <line
-          x1={padX}
-          y1={zeroY}
-          x2={width - padX}
-          y2={zeroY}
-          stroke="#141614"
-          strokeOpacity="0.4"
-          strokeWidth="1.2"
-          strokeDasharray="4 4"
-        />
-        <line
-          x1={padX}
-          y1={height - padY}
-          x2={width - padX}
-          y2={height - padY}
-          stroke="#D4CCBC"
-          strokeDasharray="3 3"
-        />
-
-        {/* Axis Labels */}
-        <text
-          x={padX - 6}
-          y={padY + 4}
-          textAnchor="end"
-          fill="#767C74"
-          fontSize="10"
-          fontFamily="var(--font-mono-data), monospace"
+      <div className="rounded-md border border-[#1F2430] bg-[#08090C] p-2">
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          className="h-44 w-full overflow-visible"
+          role="img"
+          aria-label="Kasa kâr zarar eğrisi"
         >
-          {Math.round(maxVal)}
-        </text>
-        <text
-          x={padX - 6}
-          y={zeroY + 3}
-          textAnchor="end"
-          fill="#141614"
-          fontSize="10"
-          fontWeight="600"
-          fontFamily="var(--font-mono-data), monospace"
-        >
-          0
-        </text>
-        <text
-          x={padX - 6}
-          y={height - padY + 4}
-          textAnchor="end"
-          fill="#767C74"
-          fontSize="10"
-          fontFamily="var(--font-mono-data), monospace"
-        >
-          {Math.round(minVal)}
-        </text>
+          {/* Horizontal reference lines */}
+          <line
+            x1={padX}
+            y1={padY}
+            x2={width - padX}
+            y2={padY}
+            stroke="#1F2430"
+            strokeDasharray="3 3"
+          />
+          <line
+            x1={padX}
+            y1={zeroY}
+            x2={width - padX}
+            y2={zeroY}
+            stroke="#2E3647"
+            strokeWidth="1.2"
+            strokeDasharray="4 4"
+          />
+          <line
+            x1={padX}
+            y1={height - padY}
+            x2={width - padX}
+            y2={height - padY}
+            stroke="#1F2430"
+            strokeDasharray="3 3"
+          />
 
-        {/* Area */}
-        <path d={areaPath} fill={strokeColor} fillOpacity="0.12" />
-
-        {/* Line */}
-        <polyline
-          fill="none"
-          stroke={strokeColor}
-          strokeWidth="2.2"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-          points={polylinePts}
-        />
-
-        {/* Points */}
-        {points.map((p, i) => (
-          <circle
-            key={i}
-            cx={getX(i)}
-            cy={getY(p.profit)}
-            r={i === points.length - 1 ? 4.2 : 3}
-            fill={p.delta < 0 ? '#C8321E' : strokeColor}
-            stroke="#FCFBF7"
-            strokeWidth="1.5"
+          {/* Axis Labels */}
+          <text
+            x={padX - 6}
+            y={padY + 4}
+            textAnchor="end"
+            fill="#5A6376"
+            fontSize="10"
+            fontFamily="var(--font-jetbrains-mono), monospace"
           >
-            <title>
-              {p.label}: {p.profit >= 0 ? '+' : ''}
-              {p.profit} TL
-            </title>
-          </circle>
-        ))}
-      </svg>
+            {Math.round(maxVal)}
+          </text>
+          <text
+            x={padX - 6}
+            y={zeroY + 3}
+            textAnchor="end"
+            fill="#8E97A8"
+            fontSize="10"
+            fontWeight="600"
+            fontFamily="var(--font-jetbrains-mono), monospace"
+          >
+            0
+          </text>
+          <text
+            x={padX - 6}
+            y={height - padY + 4}
+            textAnchor="end"
+            fill="#5A6376"
+            fontSize="10"
+            fontFamily="var(--font-jetbrains-mono), monospace"
+          >
+            {Math.round(minVal)}
+          </text>
+
+          {/* Area */}
+          <path d={areaPath} fill={strokeColor} fillOpacity="0.14" />
+
+          {/* Line */}
+          <polyline
+            fill="none"
+            stroke={strokeColor}
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            points={polylinePts}
+          />
+
+          {/* Points */}
+          {points.map((p, i) => (
+            <circle
+              key={i}
+              cx={getX(i)}
+              cy={getY(p.profit)}
+              r={i === points.length - 1 ? 4.2 : 3}
+              fill={p.delta < 0 ? '#EF4444' : strokeColor}
+              stroke="#08090C"
+              strokeWidth="1.5"
+            >
+              <title>
+                {p.label}: {p.profit >= 0 ? '+' : ''}
+                {p.profit} TL
+              </title>
+            </circle>
+          ))}
+        </svg>
+      </div>
     </div>
   );
 }
@@ -911,69 +899,90 @@ export default function IddaaApp({
     }
   };
 
-  const mastheadDate = useMemo(() => formatMastheadDate(fetchedAt), [fetchedAt]);
+  const dateFilterItems: Array<{ id: DateFilter; label: string; count: number }> = [
+    { id: 'all', label: 'Tümü', count: dateCounts.all },
+    { id: 'live', label: 'Canlı', count: dateCounts.live },
+    { id: 'today', label: 'Bugün', count: dateCounts.today },
+    { id: 'tomorrow', label: 'Yarın', count: dateCounts.tomorrow },
+    { id: 'plus2', label: '+2 Gün', count: dateCounts.plus2 },
+  ];
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F3EFE6] text-[#141614]">
-      {/* Broadsheet Newspaper Masthead */}
-      <header className="border-b-2 border-[#141614] bg-[#FCFBF7]">
-        {/* Top Dateline Strip */}
-        <div className="border-b border-[#D4CCBC] bg-[#E9E3D5]/70">
-          <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-2 px-3 py-1.5 sm:px-5 font-mono text-[10px] font-semibold tracking-wider text-[#4A504A]">
-            <div className="flex items-center gap-2">
-              <span className="text-[#141614]">{mastheadDate}</span>
-              <span className="hidden sm:inline text-[#767C74]">•</span>
-              <span className="hidden sm:inline text-[#767C74]">
-                DIXON-COLES xG &amp; KELLY BÜLTENİ
+    <div className="flex min-h-screen flex-col bg-[#08090C] text-[#F4F6FA]">
+      {/* 52px Sticky Dark Terminal Top Bar */}
+      <header className="sticky top-0 z-40 h-[52px] border-b border-[#1F2430] bg-[#08090C]/95 backdrop-blur-md">
+        <div className="mx-auto flex h-full max-w-[1480px] items-center justify-between gap-3 px-3 sm:px-5">
+          {/* Brand + Live Status */}
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="text-base font-extrabold tracking-tight text-[#F4F6FA]">
+                KUPON
+              </span>
+              <span className="rounded bg-[#22C55E] px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wider text-[#08090C]">
+                PRO
               </span>
             </div>
-            <div className="flex items-center gap-2 tabular-nums">
+
+            <span className="hidden sm:inline-block h-4 w-[1px] bg-[#1F2430]" />
+
+            <div className="hidden sm:flex items-center gap-2 font-mono text-[11px] tabular-nums">
               <span className="inline-flex items-center gap-1.5">
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
                     dateCounts.live > 0
-                      ? 'bg-[#C8321E] animate-live-dot'
+                      ? 'bg-[#EF4444] animate-live-dot'
                       : source === 'live-espn'
-                      ? 'bg-[#0F4C3A]'
-                      : 'bg-[#B4690E]'
+                      ? 'bg-[#22C55E]'
+                      : 'bg-[#F59E0B]'
                   }`}
                 />
-                <span className="text-[#141614]">
-                  {source === 'live-espn' ? 'CANLI BÜLTEN' : 'FALLBACK'}
+                <span className="font-semibold text-[#F4F6FA]">
+                  {matches.length} Maç
                 </span>
               </span>
-              <span className="text-[#767C74]">|</span>
-              <span className="text-[#141614]">{matches.length} MAÇ</span>
               {dateCounts.live > 0 && (
-                <>
-                  <span className="text-[#767C74]">|</span>
-                  <span className="font-bold text-[#C8321E]">
-                    {dateCounts.live} CANLI
-                  </span>
-                </>
+                <span className="rounded border border-[#EF4444]/35 bg-[#EF4444]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#EF4444]">
+                  {dateCounts.live} CANLI
+                </span>
               )}
-              <span className="hidden md:inline text-[#767C74]">
-                ({formatShortTime(fetchedAt)})
+              <span className="hidden xl:inline text-[#5A6376]">
+                • {formatShortTime(fetchedAt)}
               </span>
             </div>
           </div>
-        </div>
 
-        {/* Main Nameplate Row */}
-        <div className="mx-auto flex max-w-[1480px] items-center justify-between gap-3 px-3 py-3 sm:px-5">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <h1 className="font-serif text-2xl sm:text-3xl font-extrabold tracking-tight text-[#141614] leading-none">
-              SAHA
-            </h1>
-            <span className="h-6 w-[1.5px] bg-[#141614]/25 shrink-0" />
-            <div className="min-w-0">
-              <div className="truncate font-serif text-xs sm:text-sm font-semibold text-[#4A504A]">
-                İstatistiksel İddaa Masası
-              </div>
-              <div className="hidden sm:block font-mono text-[10px] text-[#767C74]">
-                Günlük Maç Analizi, Değerli Oranlar ve Kasa Defteri
-              </div>
-            </div>
+          {/* Center Desktop Date Filter Strip */}
+          <div className="hidden lg:flex items-center gap-1 rounded-md border border-[#1F2430] bg-[#101217] p-0.5">
+            {dateFilterItems.map((d) => {
+              const active = dateFilter === d.id;
+              return (
+                <button
+                  key={d.id}
+                  type="button"
+                  onClick={() => {
+                    setDateFilter(d.id);
+                    if (activeView !== 'bulletin') setActiveView('bulletin');
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    active
+                      ? 'bg-[#161922] text-[#F4F6FA] ring-1 ring-[#2E3647]'
+                      : 'text-[#8E97A8] hover:text-[#F4F6FA]'
+                  }`}
+                >
+                  {d.id === 'live' && d.count > 0 && (
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#EF4444] animate-live-dot" />
+                  )}
+                  <span>{d.label}</span>
+                  <span
+                    className={`font-mono text-[10px] tabular-nums ${
+                      active ? 'text-[#22C55E]' : 'text-[#5A6376]'
+                    }`}
+                  >
+                    {d.count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
           {/* Right Controls */}
@@ -983,10 +992,10 @@ export default function IddaaApp({
               onClick={handleRefresh}
               disabled={refreshing}
               title="Bülteni yenile"
-              className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[#141614] bg-[#FCFBF7] px-2.5 text-xs font-semibold text-[#141614] transition-colors hover:bg-[#E9E3D5] disabled:opacity-50"
+              className="inline-flex h-8 items-center gap-1.5 rounded border border-[#1F2430] bg-[#101217] px-2.5 text-xs font-semibold text-[#8E97A8] transition-colors hover:border-[#2E3647] hover:bg-[#161922] hover:text-[#F4F6FA] disabled:opacity-50"
             >
               <RefreshCw
-                className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin text-[#0F4C3A]' : ''}`}
+                className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin text-[#22C55E]' : ''}`}
               />
               <span className="hidden sm:inline">Yenile</span>
             </button>
@@ -998,18 +1007,18 @@ export default function IddaaApp({
                 setApiKeyModalOpen(true);
               }}
               title="Gemini AI API Anahtarı"
-              className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[#141614] bg-[#FCFBF7] px-2.5 text-xs font-semibold text-[#141614] transition-colors hover:bg-[#E9E3D5]"
+              className="inline-flex h-8 items-center gap-1.5 rounded border border-[#1F2430] bg-[#101217] px-2.5 text-xs font-semibold text-[#8E97A8] transition-colors hover:border-[#2E3647] hover:bg-[#161922] hover:text-[#F4F6FA]"
             >
-              <KeyRound className="h-3.5 w-3.5 text-[#0F4C3A]" />
+              <KeyRound className="h-3.5 w-3.5 text-[#22C55E]" />
               <span className="hidden sm:inline">AI Anahtar</span>
-              {apiKey && <span className="h-1.5 w-1.5 rounded-full bg-[#0F4C3A]" />}
+              {apiKey && <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E]" />}
             </button>
           </div>
         </div>
       </header>
 
-      {/* 4-View Editorial Navigation Bar + Non-Overlapping Date Strip */}
-      <nav className="sticky top-0 z-30 border-b border-[#141614] bg-[#FCFBF7]/95 backdrop-blur-sm">
+      {/* 4-View Dark Navigation Bar + Stacked Non-Overlapping Mobile Date Strip */}
+      <nav className="sticky top-[52px] z-30 border-b border-[#1F2430] bg-[#101217]/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1480px] items-center justify-between gap-3 px-3 sm:px-5">
           {/* 4 Main Section Tabs */}
           <div className="flex items-center overflow-x-auto no-scrollbar">
@@ -1051,68 +1060,22 @@ export default function IddaaApp({
                   onClick={() => setActiveView(tab.id)}
                   className={`relative flex shrink-0 items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold transition-colors ${
                     active
-                      ? 'text-[#0F4C3A]'
-                      : 'text-[#4A504A] hover:text-[#141614]'
+                      ? 'text-[#22C55E]'
+                      : 'text-[#8E97A8] hover:text-[#F4F6FA]'
                   }`}
                 >
-                  <span className={active ? 'text-[#0F4C3A]' : 'text-[#767C74]'}>
+                  <span className={active ? 'text-[#22C55E]' : 'text-[#5A6376]'}>
                     {tab.icon}
                   </span>
                   {tab.label}
                   {typeof tab.badge === 'number' && tab.badge > 0 && (
-                    <span className="rounded-[2px] border border-[#D4CCBC] bg-[#F3EFE6] px-1.5 py-[0.5px] font-mono text-[10px] font-bold text-[#141614] tabular-nums">
+                    <span className="rounded border border-[#1F2430] bg-[#08090C] px-1.5 py-[0.5px] font-mono text-[10px] font-bold text-[#F4F6FA] tabular-nums">
                       {tab.badge}
                     </span>
                   )}
                   {active && (
-                    <span className="absolute bottom-0 left-0 right-0 h-[3px] bg-[#0F4C3A]" />
+                    <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#22C55E]" />
                   )}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Desktop Date Filter Strip */}
-          <div className="hidden lg:flex items-center gap-1 py-1.5">
-            {(
-              [
-                { id: 'all', label: 'Tümü', count: dateCounts.all },
-                { id: 'live', label: 'Canlı', count: dateCounts.live },
-                { id: 'today', label: 'Bugün', count: dateCounts.today },
-                { id: 'tomorrow', label: 'Yarın', count: dateCounts.tomorrow },
-                { id: 'plus2', label: '+2 Gün', count: dateCounts.plus2 },
-              ] as Array<{ id: DateFilter; label: string; count: number }>
-            ).map((d) => {
-              const active = dateFilter === d.id;
-              return (
-                <button
-                  key={d.id}
-                  type="button"
-                  onClick={() => {
-                    setDateFilter(d.id);
-                    if (activeView !== 'bulletin') setActiveView('bulletin');
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                    active
-                      ? 'border-[#141614] bg-[#0F4C3A] text-[#FCFBF7]'
-                      : 'border-[#D4CCBC] bg-[#F3EFE6] text-[#4A504A] hover:border-[#141614] hover:text-[#141614]'
-                  }`}
-                >
-                  {d.id === 'live' && d.count > 0 && (
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full animate-live-dot ${
-                        active ? 'bg-[#FCFBF7]' : 'bg-[#C8321E]'
-                      }`}
-                    />
-                  )}
-                  <span>{d.label}</span>
-                  <span
-                    className={`font-mono text-[10px] tabular-nums ${
-                      active ? 'text-[#FCFBF7]/80' : 'text-[#767C74]'
-                    }`}
-                  >
-                    {d.count}
-                  </span>
                 </button>
               );
             })}
@@ -1120,16 +1083,8 @@ export default function IddaaApp({
         </div>
 
         {/* Mobile Date Strip (separate stacked row < lg so it never overlaps tabs) */}
-        <div className="flex lg:hidden items-center gap-1.5 overflow-x-auto border-t border-[#D4CCBC] bg-[#F3EFE6] px-3 py-1.5 no-scrollbar">
-          {(
-            [
-              { id: 'all', label: 'Tümü', count: dateCounts.all },
-              { id: 'live', label: 'Canlı', count: dateCounts.live },
-              { id: 'today', label: 'Bugün', count: dateCounts.today },
-              { id: 'tomorrow', label: 'Yarın', count: dateCounts.tomorrow },
-              { id: 'plus2', label: '+2 Gün', count: dateCounts.plus2 },
-            ] as Array<{ id: DateFilter; label: string; count: number }>
-          ).map((d) => {
+        <div className="flex lg:hidden items-center gap-1.5 overflow-x-auto border-t border-[#1F2430] bg-[#08090C] px-3 py-1.5 no-scrollbar">
+          {dateFilterItems.map((d) => {
             const active = dateFilter === d.id;
             return (
               <button
@@ -1139,23 +1094,23 @@ export default function IddaaApp({
                   setDateFilter(d.id);
                   if (activeView !== 'bulletin') setActiveView('bulletin');
                 }}
-                className={`inline-flex shrink-0 items-center gap-1 rounded-[2px] border px-2.5 py-1 text-[11px] font-semibold ${
+                className={`inline-flex shrink-0 items-center gap-1 rounded border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                   active
-                    ? 'border-[#141614] bg-[#0F4C3A] text-[#FCFBF7]'
-                    : 'border-[#D4CCBC] bg-[#FCFBF7] text-[#4A504A]'
+                    ? 'border-[#22C55E] bg-[#22C55E] text-[#08090C]'
+                    : 'border-[#1F2430] bg-[#101217] text-[#8E97A8]'
                 }`}
               >
                 {d.id === 'live' && d.count > 0 && (
                   <span
                     className={`h-1.5 w-1.5 rounded-full animate-live-dot ${
-                      active ? 'bg-[#FCFBF7]' : 'bg-[#C8321E]'
+                      active ? 'bg-[#08090C]' : 'bg-[#EF4444]'
                     }`}
                   />
                 )}
                 <span>{d.label}</span>
                 <span
                   className={`font-mono text-[10px] tabular-nums ${
-                    active ? 'text-[#FCFBF7]/80' : 'text-[#767C74]'
+                    active ? 'text-[#08090C]/75' : 'text-[#5A6376]'
                   }`}
                 >
                   {d.count}
@@ -1166,7 +1121,7 @@ export default function IddaaApp({
         </div>
       </nav>
 
-      {/* Main Content + Sticky Paper Coupon Slip */}
+      {/* Main Content + Sticky Dark Coupon Studio */}
       <main className="mx-auto flex w-full max-w-[1480px] flex-1 items-start gap-5 px-3 pb-24 pt-4 sm:px-5 lg:pb-10">
         <div className="min-w-0 flex-1 space-y-3.5">
           {/* ============================================================== */}
@@ -1175,23 +1130,23 @@ export default function IddaaApp({
           {activeView === 'bulletin' && (
             <>
               {/* Compact Control Bar: Search, Sport Toggle, Quick Presets */}
-              <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[2px] border-[1.5px] border-[#141614] bg-[#FCFBF7] p-2.5 shadow-[2px_2px_0_#141614]">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#1F2430] bg-[#101217] p-2.5">
                 <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
                   {/* Search */}
                   <div className="relative flex-1 min-w-[180px] max-w-xs">
-                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#767C74]" />
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#5A6376]" />
                     <input
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Takım veya lig ara..."
-                      className="h-8 w-full rounded-[2px] border border-[#D4CCBC] bg-[#F3EFE6]/60 pl-8 pr-7 text-xs text-[#141614] placeholder-[#767C74] outline-none focus:border-[#0F4C3A] focus:bg-[#FCFBF7]"
+                      className="h-8 w-full rounded border border-[#1F2430] bg-[#08090C] pl-8 pr-7 text-xs text-[#F4F6FA] placeholder-[#5A6376] outline-none focus:border-[#22C55E]"
                     />
                     {searchQuery && (
                       <button
                         type="button"
                         onClick={() => setSearchQuery('')}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[#767C74] hover:text-[#141614]"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[#5A6376] hover:text-[#F4F6FA]"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -1199,7 +1154,7 @@ export default function IddaaApp({
                   </div>
 
                   {/* Sport Segmented Toggle */}
-                  <div className="flex items-center rounded-[2px] border border-[#D4CCBC] bg-[#F3EFE6] p-0.5">
+                  <div className="flex items-center rounded border border-[#1F2430] bg-[#08090C] p-0.5">
                     {(
                       [
                         { id: 'all', label: 'Tümü' },
@@ -1214,10 +1169,10 @@ export default function IddaaApp({
                           setSportFilter(s.id);
                           setLeagueFilter('all');
                         }}
-                        className={`rounded-[2px] px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                        className={`rounded px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                           sportFilter === s.id
-                            ? 'bg-[#141614] text-[#FCFBF7]'
-                            : 'text-[#4A504A] hover:text-[#141614]'
+                            ? 'bg-[#161922] text-[#F4F6FA]'
+                            : 'text-[#8E97A8] hover:text-[#F4F6FA]'
                         }`}
                       >
                         {s.label}
@@ -1228,13 +1183,13 @@ export default function IddaaApp({
 
                 {/* Quick Presets */}
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="hidden sm:inline font-mono text-[10px] font-bold uppercase tracking-wider text-[#767C74] mr-1">
+                  <span className="hidden sm:inline font-mono text-[10px] font-bold uppercase tracking-wider text-[#5A6376] mr-1">
                     Hazır Kurgu:
                   </span>
                   <button
                     type="button"
                     onClick={() => applyPreset('banko3')}
-                    className="inline-flex h-7 items-center gap-1 rounded-[2px] border border-[#0F4C3A] bg-[#0F4C3A]/10 px-2.5 text-[11px] font-bold text-[#0F4C3A] transition-colors hover:bg-[#0F4C3A] hover:text-[#FCFBF7]"
+                    className="inline-flex h-7 items-center gap-1 rounded border border-[#22C55E]/40 bg-[#22C55E]/10 px-2.5 text-[11px] font-bold text-[#22C55E] transition-colors hover:bg-[#22C55E] hover:text-[#08090C]"
                   >
                     <ShieldCheck className="h-3 w-3" />
                     Banko 3&apos;lü
@@ -1242,7 +1197,7 @@ export default function IddaaApp({
                   <button
                     type="button"
                     onClick={() => applyPreset('gol3')}
-                    className="inline-flex h-7 items-center gap-1 rounded-[2px] border border-[#1D4ED8]/70 bg-[#1D4ED8]/8 px-2.5 text-[11px] font-bold text-[#1D4ED8] transition-colors hover:bg-[#1D4ED8] hover:text-[#FCFBF7]"
+                    className="inline-flex h-7 items-center gap-1 rounded border border-[#38BDF8]/40 bg-[#38BDF8]/10 px-2.5 text-[11px] font-bold text-[#38BDF8] transition-colors hover:bg-[#38BDF8] hover:text-[#08090C]"
                   >
                     <BarChart3 className="h-3 w-3" />
                     Gol 3&apos;lüsü
@@ -1250,7 +1205,7 @@ export default function IddaaApp({
                   <button
                     type="button"
                     onClick={() => applyPreset('high4')}
-                    className="inline-flex h-7 items-center gap-1 rounded-[2px] border border-[#B4690E]/80 bg-[#B4690E]/10 px-2.5 text-[11px] font-bold text-[#B4690E] transition-colors hover:bg-[#B4690E] hover:text-[#FCFBF7]"
+                    className="inline-flex h-7 items-center gap-1 rounded border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-2.5 text-[11px] font-bold text-[#F59E0B] transition-colors hover:bg-[#F59E0B] hover:text-[#08090C]"
                   >
                     <Zap className="h-3 w-3" />
                     Yüksek Oran 4&apos;lü
@@ -1261,7 +1216,7 @@ export default function IddaaApp({
               {/* Quick Sharp Filters + League Pills */}
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#767C74] mr-1">
+                  <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#5A6376] mr-1">
                     <SlidersHorizontal className="h-3 w-3" />
                     Filtre:
                   </span>
@@ -1278,10 +1233,10 @@ export default function IddaaApp({
                       key={f.id}
                       type="button"
                       onClick={() => setSharpFilter(f.id)}
-                      className={`rounded-[2px] border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                      className={`rounded border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                         sharpFilter === f.id
-                          ? 'border-[#141614] bg-[#0F4C3A] text-[#FCFBF7]'
-                          : 'border-[#D4CCBC] bg-[#FCFBF7] text-[#4A504A] hover:border-[#141614] hover:text-[#141614]'
+                          ? 'border-[#22C55E] bg-[#22C55E] text-[#08090C]'
+                          : 'border-[#1F2430] bg-[#101217] text-[#8E97A8] hover:border-[#2E3647] hover:text-[#F4F6FA]'
                       }`}
                     >
                       {f.label}
@@ -1295,10 +1250,10 @@ export default function IddaaApp({
                     <button
                       type="button"
                       onClick={() => setLeagueFilter('all')}
-                      className={`shrink-0 rounded-[2px] border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                      className={`shrink-0 rounded border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                         leagueFilter === 'all'
-                          ? 'border-[#141614] bg-[#141614] text-[#FCFBF7]'
-                          : 'border-[#D4CCBC] bg-[#FCFBF7] text-[#4A504A] hover:border-[#141614]'
+                          ? 'border-[#2E3647] bg-[#161922] text-[#F4F6FA]'
+                          : 'border-[#1F2430] bg-[#101217] text-[#8E97A8] hover:border-[#2E3647]'
                       }`}
                     >
                       Tüm Ligler ({dateAndSportMatches.length})
@@ -1310,17 +1265,17 @@ export default function IddaaApp({
                         onClick={() =>
                           setLeagueFilter(leagueFilter === lg.id ? 'all' : lg.id)
                         }
-                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-[2px] border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                           leagueFilter === lg.id
-                            ? 'border-[#0F4C3A] bg-[#0F4C3A]/12 text-[#0F4C3A]'
-                            : 'border-[#D4CCBC] bg-[#FCFBF7] text-[#4A504A] hover:border-[#141614] hover:text-[#141614]'
+                            ? 'border-[#22C55E]/50 bg-[#22C55E]/15 text-[#22C55E]'
+                            : 'border-[#1F2430] bg-[#101217] text-[#8E97A8] hover:border-[#2E3647] hover:text-[#F4F6FA]'
                         }`}
                       >
-                        <span className="font-mono text-[9.5px] font-bold text-[#767C74]">
+                        <span className="font-mono text-[9.5px] font-bold text-[#5A6376]">
                           {lg.countryCode}
                         </span>
                         <span>{lg.shortName}</span>
-                        <span className="font-mono text-[10px] text-[#767C74] tabular-nums">
+                        <span className="font-mono text-[10px] text-[#5A6376] tabular-nums">
                           {lg.count}
                         </span>
                       </button>
@@ -1331,11 +1286,11 @@ export default function IddaaApp({
 
               {/* League Groups */}
               {groupedLeagues.length === 0 ? (
-                <div className="rounded-[2px] border-[1.5px] border-[#141614] bg-[#FCFBF7] px-6 py-12 text-center shadow-[2px_2px_0_#141614]">
-                  <div className="font-serif text-base font-bold text-[#141614]">
+                <div className="rounded-lg border border-[#1F2430] bg-[#101217] px-6 py-12 text-center">
+                  <div className="text-base font-bold text-[#F4F6FA]">
                     Filtrelerle Eşleşen Maç Bulunamadı
                   </div>
-                  <p className="mt-1 text-xs text-[#4A504A]">
+                  <p className="mt-1 text-xs text-[#8E97A8]">
                     Tarih, lig veya keskin filtreleri sıfırlayarak tüm bülteni görebilirsin.
                   </p>
                   <button
@@ -1347,7 +1302,7 @@ export default function IddaaApp({
                       setLeagueFilter('all');
                       setSearchQuery('');
                     }}
-                    className="mt-3 rounded-[2px] border-[1.5px] border-[#141614] bg-[#0F4C3A] px-3.5 py-1.5 text-xs font-bold text-[#FCFBF7] shadow-[2px_2px_0_#141614]"
+                    className="mt-3 rounded bg-[#22C55E] px-3.5 py-1.5 text-xs font-bold text-[#08090C] hover:bg-[#22C55E]/90"
                   >
                     Filtreleri Sıfırla
                   </button>
@@ -1359,7 +1314,7 @@ export default function IddaaApp({
                     return (
                       <section
                         key={group.leagueId}
-                        className="overflow-hidden rounded-[2px] border-[1.5px] border-[#141614] bg-[#FCFBF7] shadow-[2px_2px_0_#141614]"
+                        className="overflow-hidden rounded-lg border border-[#1F2430] bg-[#101217]"
                       >
                         {/* Collapsible League Header */}
                         <button
@@ -1370,28 +1325,28 @@ export default function IddaaApp({
                               [group.leagueId]: !prev[group.leagueId],
                             }))
                           }
-                          className="flex w-full items-center justify-between gap-2 border-b-[1.5px] border-[#141614] bg-[#E9E3D5] px-3 py-2 text-left transition-colors hover:bg-[#DFD7C5]"
+                          className="flex w-full items-center justify-between gap-2 border-b border-[#1F2430] bg-[#161922]/80 px-3 py-2 text-left transition-colors hover:bg-[#161922]"
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             {isCollapsed ? (
-                              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#141614]" />
+                              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#8E97A8]" />
                             ) : (
-                              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#141614]" />
+                              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#8E97A8]" />
                             )}
-                            <span className="rounded-[2px] border border-[#141614] bg-[#FCFBF7] px-1.5 py-[0.5px] font-mono text-[10px] font-bold text-[#141614]">
+                            <span className="rounded border border-[#2E3647] bg-[#08090C] px-1.5 py-[0.5px] font-mono text-[10px] font-bold text-[#8E97A8]">
                               {group.countryCode}
                             </span>
-                            <span className="truncate font-serif text-sm font-bold text-[#141614]">
+                            <span className="truncate text-xs font-bold text-[#F4F6FA]">
                               {group.leagueName}
                             </span>
-                            <span className="rounded-[2px] border border-[#D4CCBC] bg-[#FCFBF7] px-1.5 py-[0.5px] font-mono text-[10px] font-semibold text-[#4A504A] tabular-nums">
+                            <span className="rounded border border-[#1F2430] bg-[#08090C] px-1.5 py-[0.5px] font-mono text-[10px] font-semibold text-[#5A6376] tabular-nums">
                               {group.matches.length}
                             </span>
                           </div>
 
                           {/* Desktop Column Alignment Hints — matches MatchRow xl grid */}
                           {!isCollapsed && (
-                            <div className="hidden xl:grid xl:grid-cols-[66px_242px_102px_58px] items-center gap-1.5 text-center font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#4A504A]">
+                            <div className="hidden xl:grid xl:grid-cols-[66px_242px_102px_58px] items-center gap-1.5 text-center font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#5A6376]">
                               <span>Proj / xG</span>
                               <span>
                                 {group.sport === 'basketball'
@@ -1405,7 +1360,7 @@ export default function IddaaApp({
                         </button>
 
                         {!isCollapsed && (
-                          <div className="divide-y divide-[#D4CCBC]">
+                          <div className="divide-y divide-[#1F2430]">
                             {group.matches.map((match) => (
                               <MatchRow
                                 key={match.id}
@@ -1431,7 +1386,7 @@ export default function IddaaApp({
           {activeView === 'scanner' && (
             <div className="space-y-3.5">
               {/* Scanner Toolbar */}
-              <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[2px] border-[1.5px] border-[#141614] bg-[#FCFBF7] p-3 shadow-[2px_2px_0_#141614]">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#1F2430] bg-[#101217] p-3">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {(
                     [
@@ -1446,10 +1401,10 @@ export default function IddaaApp({
                       key={cat.id}
                       type="button"
                       onClick={() => setScannerCategory(cat.id)}
-                      className={`rounded-[2px] border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                      className={`rounded border px-2.5 py-1 text-xs font-semibold transition-colors ${
                         scannerCategory === cat.id
-                          ? 'border-[#141614] bg-[#0F4C3A] text-[#FCFBF7]'
-                          : 'border-[#D4CCBC] bg-[#F3EFE6] text-[#4A504A] hover:border-[#141614] hover:text-[#141614]'
+                          ? 'border-[#22C55E] bg-[#22C55E] text-[#08090C]'
+                          : 'border-[#1F2430] bg-[#08090C] text-[#8E97A8] hover:border-[#2E3647] hover:text-[#F4F6FA]'
                       }`}
                     >
                       {cat.label}
@@ -1458,7 +1413,7 @@ export default function IddaaApp({
                 </div>
 
                 <div className="flex items-center gap-1.5 text-[11px]">
-                  <span className="font-mono text-[10px] font-bold uppercase text-[#767C74]">
+                  <span className="font-mono text-[10px] font-bold uppercase text-[#5A6376]">
                     Sırala:
                   </span>
                   {(
@@ -1473,15 +1428,15 @@ export default function IddaaApp({
                       key={s.id}
                       type="button"
                       onClick={() => handleSortClick(s.id)}
-                      className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 font-semibold transition-colors ${
+                      className={`inline-flex items-center gap-1 rounded border px-2 py-1 font-semibold transition-colors ${
                         scannerSort === s.id
-                          ? 'border-[#141614] bg-[#141614] text-[#FCFBF7]'
-                          : 'border-[#D4CCBC] bg-[#F3EFE6] text-[#4A504A] hover:border-[#141614]'
+                          ? 'border-[#2E3647] bg-[#161922] text-[#F4F6FA]'
+                          : 'border-[#1F2430] bg-[#08090C] text-[#8E97A8] hover:border-[#2E3647]'
                       }`}
                     >
                       {s.label}
                       {scannerSort === s.id && (
-                        <ArrowDownUp className="h-3 w-3 text-[#FCFBF7]" />
+                        <ArrowDownUp className="h-3 w-3 text-[#22C55E]" />
                       )}
                     </button>
                   ))}
@@ -1489,11 +1444,11 @@ export default function IddaaApp({
               </div>
 
               {/* Sortable Opportunities Table */}
-              <div className="overflow-hidden rounded-[2px] border-[1.5px] border-[#141614] bg-[#FCFBF7] shadow-[2px_2px_0_#141614]">
+              <div className="overflow-hidden rounded-lg border border-[#1F2430] bg-[#101217]">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b-[1.5px] border-[#141614] bg-[#E9E3D5] font-mono text-[10px] font-bold uppercase tracking-wider text-[#4A504A]">
+                      <tr className="border-b border-[#1F2430] bg-[#161922] font-mono text-[10px] font-bold uppercase tracking-wider text-[#5A6376]">
                         <th className="px-3.5 py-2.5">Karşılaşma &amp; Zaman</th>
                         <th className="px-2.5 py-2.5">Tercih</th>
                         <th className="px-2.5 py-2.5 text-right">Olasılık</th>
@@ -1504,12 +1459,12 @@ export default function IddaaApp({
                         <th className="px-3.5 py-2.5 text-right">İşlem</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#D4CCBC]">
+                    <tbody className="divide-y divide-[#1F2430]">
                       {scannerRows.length === 0 ? (
                         <tr>
                           <td
                             colSpan={8}
-                            className="px-4 py-10 text-center text-xs text-[#767C74]"
+                            className="px-4 py-10 text-center text-xs text-[#5A6376]"
                           >
                             Bu kategori için uygun fırsat bulunamadı.
                           </td>
@@ -1521,22 +1476,22 @@ export default function IddaaApp({
                           return (
                             <tr
                               key={item.id}
-                              className="transition-colors hover:bg-[#E9E3D5]/45"
+                              className="transition-colors hover:bg-[#161922]/60"
                             >
                               <td className="px-3.5 py-2.5">
                                 <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="rounded-[2px] border border-[#D4CCBC] bg-[#F3EFE6] px-1 py-[0.5px] font-mono text-[9px] font-bold text-[#4A504A]">
+                                  <span className="rounded border border-[#1F2430] bg-[#08090C] px-1 py-[0.5px] font-mono text-[9px] font-bold text-[#8E97A8]">
                                     {item.match.countryCode}
                                   </span>
-                                  <span className="text-[10.5px] font-medium text-[#767C74]">
+                                  <span className="text-[10.5px] font-medium text-[#5A6376]">
                                     {item.match.leagueShortName}
                                   </span>
-                                  <span className="text-[#767C74]">•</span>
+                                  <span className="text-[#5A6376]">•</span>
                                   <span
                                     className={`font-mono text-[10.5px] font-bold tabular-nums ${
                                       item.match.status === 'live'
-                                        ? 'text-[#C8321E]'
-                                        : 'text-[#141614]'
+                                        ? 'text-[#EF4444]'
+                                        : 'text-[#8E97A8]'
                                     }`}
                                   >
                                     {formatExplicitMatchTime(item.match)}
@@ -1545,7 +1500,7 @@ export default function IddaaApp({
                                 <button
                                   type="button"
                                   onClick={() => setActiveMatch(item.match)}
-                                  className="mt-0.5 text-left text-xs font-semibold text-[#141614] hover:text-[#0F4C3A] hover:underline"
+                                  className="mt-0.5 text-left text-xs font-semibold text-[#F4F6FA] hover:text-[#22C55E] transition-colors"
                                 >
                                   {item.match.homeTeam.name} - {item.match.awayTeam.name}
                                 </button>
@@ -1553,46 +1508,46 @@ export default function IddaaApp({
 
                               <td className="px-2.5 py-2.5">
                                 <span
-                                  className={`inline-block rounded-[2px] border px-2 py-0.5 text-[11px] font-bold ${
+                                  className={`inline-block rounded border px-2 py-0.5 text-[11px] font-bold ${
                                     item.category === 'banko'
-                                      ? 'border-[#0F4C3A] bg-[#0F4C3A]/10 text-[#0F4C3A]'
+                                      ? 'border-[#22C55E]/40 bg-[#22C55E]/10 text-[#22C55E]'
                                       : item.category === 'over25'
-                                      ? 'border-[#1D4ED8]/60 bg-[#1D4ED8]/10 text-[#1D4ED8]'
+                                      ? 'border-[#38BDF8]/40 bg-[#38BDF8]/10 text-[#38BDF8]'
                                       : item.category === 'btts'
-                                      ? 'border-[#B4690E]/70 bg-[#B4690E]/10 text-[#B4690E]'
-                                      : 'border-[#141614]/40 bg-[#E9E3D5] text-[#141614]'
+                                      ? 'border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#F59E0B]'
+                                      : 'border-[#2E3647] bg-[#161922] text-[#F4F6FA]'
                                   }`}
                                 >
                                   {item.market}
                                 </span>
                               </td>
 
-                              <td className="px-2.5 py-2.5 text-right font-mono font-bold text-[#141614] tabular-nums">
+                              <td className="px-2.5 py-2.5 text-right font-mono font-bold text-[#F4F6FA] tabular-nums">
                                 %{item.probability}
                               </td>
 
-                              <td className="px-2.5 py-2.5 text-right font-mono text-[#4A504A] tabular-nums">
+                              <td className="px-2.5 py-2.5 text-right font-mono text-[#8E97A8] tabular-nums">
                                 {item.xgTotal > 0 ? item.xgTotal.toFixed(2) : '—'}
                               </td>
 
-                              <td className="px-2.5 py-2.5 text-right font-mono font-bold text-[#141614] tabular-nums">
+                              <td className="px-2.5 py-2.5 text-right font-mono font-bold text-[#F4F6FA] tabular-nums">
                                 {item.odds.toFixed(2)}
                               </td>
 
                               <td
                                 className={`px-2.5 py-2.5 text-right font-mono font-bold tabular-nums ${
                                   item.valueEdge > 0
-                                    ? 'text-[#0F4C3A]'
+                                    ? 'text-[#22C55E]'
                                     : item.valueEdge < -4
-                                    ? 'text-[#C8321E]'
-                                    : 'text-[#767C74]'
+                                    ? 'text-[#EF4444]'
+                                    : 'text-[#5A6376]'
                                 }`}
                               >
                                 {item.valueEdge > 0 ? '+' : ''}
                                 {item.valueEdge.toFixed(1)}%
                               </td>
 
-                              <td className="px-2.5 py-2.5 text-right font-mono font-semibold text-[#B4690E] tabular-nums">
+                              <td className="px-2.5 py-2.5 text-right font-mono font-semibold text-[#F59E0B] tabular-nums">
                                 {item.kellyUnit}/10
                               </td>
 
@@ -1609,10 +1564,10 @@ export default function IddaaApp({
                                         deriveConfidence(item.probability)
                                       )
                                     }
-                                    className={`rounded-[2px] border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                                    className={`rounded border px-2.5 py-1 text-[11px] font-bold transition-colors ${
                                       isSelected
-                                        ? 'border-[#0F4C3A] bg-[#0F4C3A] text-[#FCFBF7]'
-                                        : 'border-[#141614] bg-[#FCFBF7] text-[#141614] hover:bg-[#141614] hover:text-[#FCFBF7]'
+                                        ? 'border-[#22C55E] bg-[#22C55E] text-[#08090C]'
+                                        : 'border-[#2E3647] bg-[#08090C] text-[#F4F6FA] hover:border-[#22C55E] hover:text-[#22C55E]'
                                     }`}
                                   >
                                     {isSelected ? 'Eklendi' : 'Ekle'}
@@ -1620,7 +1575,7 @@ export default function IddaaApp({
                                   <button
                                     type="button"
                                     onClick={() => setActiveMatch(item.match)}
-                                    className="rounded-[2px] border border-[#D4CCBC] bg-[#F3EFE6] px-2 py-1 text-[11px] font-semibold text-[#4A504A] hover:border-[#141614] hover:text-[#141614]"
+                                    className="rounded border border-[#1F2430] bg-[#08090C] px-2 py-1 text-[11px] font-semibold text-[#8E97A8] hover:border-[#2E3647] hover:text-[#F4F6FA]"
                                   >
                                     Rapor
                                   </button>
@@ -1660,28 +1615,28 @@ export default function IddaaApp({
                 return (
                   <article
                     key={m.id}
-                    className="flex flex-col justify-between rounded-[2px] border-[1.5px] border-[#141614] bg-[#FCFBF7] overflow-hidden shadow-[2px_2px_0_#141614]"
+                    className="flex flex-col justify-between rounded-lg border border-[#1F2430] bg-[#101217] overflow-hidden"
                   >
                     {/* Card Header */}
-                    <div className="flex items-center justify-between gap-2 border-b-[1.5px] border-[#141614] bg-[#E9E3D5] px-4 py-2.5">
+                    <div className="flex items-center justify-between gap-2 border-b border-[#1F2430] bg-[#161922] px-4 py-2.5">
                       <div className="flex flex-wrap items-center gap-2 min-w-0">
-                        <span className="rounded-[2px] border border-[#141614] bg-[#FCFBF7] px-1.5 py-[0.5px] font-mono text-[10px] font-bold text-[#141614]">
+                        <span className="rounded border border-[#2E3647] bg-[#08090C] px-1.5 py-[0.5px] font-mono text-[10px] font-bold text-[#8E97A8]">
                           {m.countryCode}
                         </span>
-                        <span className="truncate text-xs font-bold text-[#141614]">
+                        <span className="truncate text-xs font-bold text-[#F4F6FA]">
                           {m.leagueName}
                         </span>
                         <span
-                          className={`rounded-[2px] px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums ${
+                          className={`rounded border px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums ${
                             m.status === 'live'
-                              ? 'bg-[#C8321E] text-[#FCFBF7]'
-                              : 'border border-[#D4CCBC] bg-[#FCFBF7] text-[#141614]'
+                              ? 'border-[#EF4444]/40 bg-[#EF4444]/15 text-[#EF4444]'
+                              : 'border-[#1F2430] bg-[#08090C] text-[#8E97A8]'
                           }`}
                         >
                           {formatExplicitMatchTime(m)}
                         </span>
                       </div>
-                      <span className="shrink-0 rounded-[2px] border border-[#0F4C3A] bg-[#0F4C3A] px-2 py-0.5 font-mono text-[10px] font-bold text-[#FCFBF7] tabular-nums">
+                      <span className="shrink-0 rounded border border-[#22C55E]/40 bg-[#22C55E]/15 px-2 py-0.5 font-mono text-[10px] font-bold text-[#22C55E] tabular-nums">
                         SPOTLIGHT {m.analysis.spotlightScore}
                       </span>
                     </div>
@@ -1699,13 +1654,13 @@ export default function IddaaApp({
                                 className="h-6 w-6 shrink-0 object-contain"
                               />
                             )}
-                            <span className="truncate font-serif text-sm font-bold text-[#141614]">
+                            <span className="truncate text-sm font-bold text-[#F4F6FA]">
                               {m.homeTeam.name}
                             </span>
                           </div>
                           <div className="mt-1 flex items-center gap-1.5">
                             {m.homeTeam.standing && (
-                              <span className="rounded-[2px] border border-[#D4CCBC] bg-[#F3EFE6] px-1 font-mono text-[10px] font-bold text-[#4A504A] tabular-nums">
+                              <span className="rounded border border-[#1F2430] bg-[#08090C] px-1 font-mono text-[10px] font-bold text-[#8E97A8] tabular-nums">
                                 #{m.homeTeam.standing.rank}
                               </span>
                             )}
@@ -1715,10 +1670,10 @@ export default function IddaaApp({
                                   key={i}
                                   className={`h-1.5 w-1.5 rounded-full ${
                                     r === 'W'
-                                      ? 'bg-[#0F4C3A]'
+                                      ? 'bg-[#22C55E]'
                                       : r === 'D'
-                                      ? 'bg-[#B4690E]'
-                                      : 'bg-[#C8321E]'
+                                      ? 'bg-[#F59E0B]'
+                                      : 'bg-[#EF4444]'
                                   }`}
                                 />
                               ))}
@@ -1726,18 +1681,18 @@ export default function IddaaApp({
                           </div>
                         </div>
 
-                        <div className="rounded-[2px] border border-[#141614] bg-[#FFFDF5] px-3 py-1.5 text-center">
-                          <div className="font-mono text-base font-bold text-[#141614] tabular-nums">
+                        <div className="rounded-md border border-[#1F2430] bg-[#08090C] px-3 py-1.5 text-center">
+                          <div className="font-mono text-base font-bold text-[#F4F6FA] tabular-nums">
                             {m.analysis.predictedScore}
                           </div>
-                          <div className="font-mono text-[10px] font-semibold text-[#0F4C3A] tabular-nums">
+                          <div className="font-mono text-[10px] font-semibold text-[#22C55E] tabular-nums">
                             {xgTotal > 0 ? `${xgTotal.toFixed(2)} xG` : m.odds.totalLine ? `Barem ${m.odds.totalLine}` : 'Proj.'}
                           </div>
                         </div>
 
                         <div className="min-w-0 text-right">
                           <div className="flex items-center justify-end gap-2">
-                            <span className="truncate font-serif text-sm font-bold text-[#141614]">
+                            <span className="truncate text-sm font-bold text-[#F4F6FA]">
                               {m.awayTeam.name}
                             </span>
                             {m.awayTeam.logo && (
@@ -1756,16 +1711,16 @@ export default function IddaaApp({
                                   key={i}
                                   className={`h-1.5 w-1.5 rounded-full ${
                                     r === 'W'
-                                      ? 'bg-[#0F4C3A]'
+                                      ? 'bg-[#22C55E]'
                                       : r === 'D'
-                                      ? 'bg-[#B4690E]'
-                                      : 'bg-[#C8321E]'
+                                      ? 'bg-[#F59E0B]'
+                                      : 'bg-[#EF4444]'
                                   }`}
                                 />
                               ))}
                             </span>
                             {m.awayTeam.standing && (
-                              <span className="rounded-[2px] border border-[#D4CCBC] bg-[#F3EFE6] px-1 font-mono text-[10px] font-bold text-[#4A504A] tabular-nums">
+                              <span className="rounded border border-[#1F2430] bg-[#08090C] px-1 font-mono text-[10px] font-bold text-[#8E97A8] tabular-nums">
                                 #{m.awayTeam.standing.rank}
                               </span>
                             )}
@@ -1775,26 +1730,26 @@ export default function IddaaApp({
 
                       {/* Side-by-Side Attack / Defense + xG Gauge */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <div className="rounded-[2px] border border-[#D4CCBC] bg-[#F3EFE6]/60 p-2.5 space-y-2">
-                          <div className="flex items-center justify-between font-mono text-[10px] font-semibold uppercase text-[#4A504A]">
+                        <div className="rounded-md border border-[#1F2430] bg-[#08090C] p-2.5 space-y-2">
+                          <div className="flex items-center justify-between font-mono text-[10px] font-semibold uppercase text-[#8E97A8]">
                             <span>{isStandingBased ? 'Hücum İndeksi' : 'Galibiyet %'}</span>
                             <span className="tabular-nums">
-                              <span className="font-bold text-[#0F4C3A]">{homeAtk}</span> /{' '}
-                              <span className="font-bold text-[#1D4ED8]">{awayAtk}</span>
+                              <span className="font-bold text-[#22C55E]">{homeAtk}</span> /{' '}
+                              <span className="font-bold text-[#38BDF8]">{awayAtk}</span>
                             </span>
                           </div>
                           <div className="flex h-1.5 gap-1">
-                            <div className="flex-1 overflow-hidden rounded-[1px] bg-[#D4CCBC]">
+                            <div className="flex-1 overflow-hidden rounded-full bg-[#1F2430]">
                               <div
-                                className="h-full bg-[#0F4C3A]"
+                                className="h-full bg-[#22C55E]"
                                 style={{
                                   width: `${Math.min(100, (homeAtk / (isStandingBased ? 150 : 100)) * 100)}%`,
                                 }}
                               />
                             </div>
-                            <div className="flex-1 overflow-hidden rounded-[1px] bg-[#D4CCBC]">
+                            <div className="flex-1 overflow-hidden rounded-full bg-[#1F2430]">
                               <div
-                                className="h-full bg-[#1D4ED8]"
+                                className="h-full bg-[#38BDF8]"
                                 style={{
                                   width: `${Math.min(100, (awayAtk / (isStandingBased ? 150 : 100)) * 100)}%`,
                                 }}
@@ -1802,25 +1757,25 @@ export default function IddaaApp({
                             </div>
                           </div>
 
-                          <div className="flex items-center justify-between font-mono text-[10px] font-semibold uppercase text-[#4A504A]">
+                          <div className="flex items-center justify-between font-mono text-[10px] font-semibold uppercase text-[#8E97A8]">
                             <span>{isStandingBased ? 'Savunma İndeksi' : 'Model MS %'}</span>
                             <span className="tabular-nums">
-                              <span className="font-bold text-[#0F4C3A]">{homeDef}</span> /{' '}
-                              <span className="font-bold text-[#1D4ED8]">{awayDef}</span>
+                              <span className="font-bold text-[#22C55E]">{homeDef}</span> /{' '}
+                              <span className="font-bold text-[#38BDF8]">{awayDef}</span>
                             </span>
                           </div>
                           <div className="flex h-1.5 gap-1">
-                            <div className="flex-1 overflow-hidden rounded-[1px] bg-[#D4CCBC]">
+                            <div className="flex-1 overflow-hidden rounded-full bg-[#1F2430]">
                               <div
-                                className="h-full bg-[#0F4C3A]"
+                                className="h-full bg-[#22C55E]"
                                 style={{
                                   width: `${Math.min(100, (homeDef / (isStandingBased ? 150 : 100)) * 100)}%`,
                                 }}
                               />
                             </div>
-                            <div className="flex-1 overflow-hidden rounded-[1px] bg-[#D4CCBC]">
+                            <div className="flex-1 overflow-hidden rounded-full bg-[#1F2430]">
                               <div
-                                className="h-full bg-[#1D4ED8]"
+                                className="h-full bg-[#38BDF8]"
                                 style={{
                                   width: `${Math.min(100, (awayDef / (isStandingBased ? 150 : 100)) * 100)}%`,
                                 }}
@@ -1830,25 +1785,25 @@ export default function IddaaApp({
                         </div>
 
                         {/* xG Gauge + Top 3 Scores */}
-                        <div className="rounded-[2px] border border-[#D4CCBC] bg-[#F3EFE6]/60 p-2.5 flex flex-col justify-between gap-2">
+                        <div className="rounded-md border border-[#1F2430] bg-[#08090C] p-2.5 flex flex-col justify-between gap-2">
                           <div>
-                            <div className="mb-1 flex items-center justify-between font-mono text-[10px] font-semibold uppercase text-[#4A504A]">
+                            <div className="mb-1 flex items-center justify-between font-mono text-[10px] font-semibold uppercase text-[#8E97A8]">
                               <span>xG Paylaşımı</span>
-                              <span className="font-bold text-[#141614] tabular-nums">
+                              <span className="font-bold text-[#F4F6FA] tabular-nums">
                                 {xgTotal > 0
                                   ? `${xgHome.toFixed(2)} - ${xgAway.toFixed(2)}`
                                   : `%${m.analysis.homeWinProb} - %${m.analysis.awayWinProb}`}
                               </span>
                             </div>
-                            <div className="flex h-2 w-full overflow-hidden rounded-[1px] bg-[#D4CCBC]">
+                            <div className="flex h-2 w-full overflow-hidden rounded-full bg-[#1F2430]">
                               <div
-                                className="h-full bg-[#0F4C3A]"
+                                className="h-full bg-[#22C55E]"
                                 style={{
                                   width: `${xgTotal > 0 ? xgHomePct : m.analysis.homeWinProb}%`,
                                 }}
                               />
                               <div
-                                className="h-full bg-[#1D4ED8]"
+                                className="h-full bg-[#38BDF8]"
                                 style={{
                                   width: `${xgTotal > 0 ? 100 - xgHomePct : m.analysis.awayWinProb}%`,
                                 }}
@@ -1860,10 +1815,10 @@ export default function IddaaApp({
                             {m.analysis.topScores.slice(0, 3).map((s, idx) => (
                               <span
                                 key={`${s.score}-${idx}`}
-                                className="rounded-[2px] border border-[#D4CCBC] bg-[#FCFBF7] px-2 py-0.5 font-mono text-[10px] font-bold text-[#141614] tabular-nums"
+                                className="rounded border border-[#1F2430] bg-[#101217] px-2 py-0.5 font-mono text-[10px] font-bold text-[#F4F6FA] tabular-nums"
                               >
                                 {s.score}{' '}
-                                <span className="font-normal text-[#767C74]">
+                                <span className="font-normal text-[#5A6376]">
                                   %{s.probability.toFixed(0)}
                                 </span>
                               </span>
@@ -1873,23 +1828,23 @@ export default function IddaaApp({
                       </div>
 
                       {/* Best Pick + Actions */}
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#D4CCBC] pt-3">
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1F2430] pt-3">
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
-                            <span className="rounded-[2px] border border-[#0F4C3A] bg-[#0F4C3A]/10 px-1.5 py-0.5 text-[10px] font-bold text-[#0F4C3A]">
+                            <span className="rounded border border-[#22C55E]/40 bg-[#22C55E]/10 px-1.5 py-0.5 text-[10px] font-bold text-[#22C55E]">
                               {m.analysis.bestPick.confidence}
                             </span>
-                            <span className="text-xs font-bold text-[#141614]">
+                            <span className="text-xs font-bold text-[#F4F6FA]">
                               {m.analysis.bestPick.market}
                             </span>
-                            <span className="font-mono text-xs font-bold text-[#0F4C3A] tabular-nums">
+                            <span className="font-mono text-xs font-bold text-[#22C55E] tabular-nums">
                               {m.analysis.bestPick.odds.toFixed(2)}
                             </span>
-                            <span className="font-mono text-[11px] text-[#767C74] tabular-nums">
+                            <span className="font-mono text-[11px] text-[#5A6376] tabular-nums">
                               (%{m.analysis.bestPick.probability})
                             </span>
                           </div>
-                          <p className="mt-1 line-clamp-1 text-[11px] text-[#4A504A]">
+                          <p className="mt-1 line-clamp-1 text-[11px] text-[#8E97A8]">
                             {m.analysis.tacticalNote}
                           </p>
                         </div>
@@ -1906,10 +1861,10 @@ export default function IddaaApp({
                                 m.analysis.bestPick.confidence
                               )
                             }
-                            className={`h-8 rounded-[2px] border-[1.5px] border-[#141614] px-3 text-xs font-bold transition-colors ${
+                            className={`h-8 rounded border px-3 text-xs font-bold transition-colors ${
                               isSelected
-                                ? 'bg-[#E9E3D5] text-[#0F4C3A]'
-                                : 'bg-[#0F4C3A] text-[#FCFBF7] shadow-[2px_2px_0_#141614]'
+                                ? 'border-[#22C55E]/50 bg-[#22C55E]/15 text-[#22C55E]'
+                                : 'border-[#22C55E] bg-[#22C55E] text-[#08090C] hover:bg-[#22C55E]/90'
                             }`}
                           >
                             {isSelected ? 'Kuponda' : 'Kupona Ekle'}
@@ -1917,7 +1872,7 @@ export default function IddaaApp({
                           <button
                             type="button"
                             onClick={() => setActiveMatch(m)}
-                            className="h-8 rounded-[2px] border border-[#141614] bg-[#FCFBF7] px-3 text-xs font-semibold text-[#141614] hover:bg-[#141614] hover:text-[#FCFBF7]"
+                            className="h-8 rounded border border-[#1F2430] bg-[#08090C] px-3 text-xs font-semibold text-[#8E97A8] hover:border-[#2E3647] hover:bg-[#161922] hover:text-[#F4F6FA]"
                           >
                             Rapor
                           </button>
@@ -1937,17 +1892,17 @@ export default function IddaaApp({
             <div className="space-y-4">
               {/* 4 KPI Summary Cards */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <div className="rounded-[2px] border-[1.5px] border-[#141614] bg-[#FCFBF7] p-3.5 shadow-[2px_2px_0_#141614]">
-                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#767C74]">
+                <div className="rounded-lg border border-[#1F2430] bg-[#101217] p-3.5">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#5A6376]">
                     Net Kâr / Zarar
                   </div>
                   <div
                     className={`mt-1 font-mono text-lg font-bold tabular-nums ${
                       bankrollStats.netProfit > 0
-                        ? 'text-[#0F4C3A]'
+                        ? 'text-[#22C55E]'
                         : bankrollStats.netProfit < 0
-                        ? 'text-[#C8321E]'
-                        : 'text-[#141614]'
+                        ? 'text-[#EF4444]'
+                        : 'text-[#F4F6FA]'
                     }`}
                   >
                     {bankrollStats.netProfit > 0 ? '+' : ''}
@@ -1958,29 +1913,29 @@ export default function IddaaApp({
                   </div>
                 </div>
 
-                <div className="rounded-[2px] border-[1.5px] border-[#141614] bg-[#FCFBF7] p-3.5 shadow-[2px_2px_0_#141614]">
-                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#767C74]">
+                <div className="rounded-lg border border-[#1F2430] bg-[#101217] p-3.5">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#5A6376]">
                     Başarı Oranı
                   </div>
-                  <div className="mt-1 font-mono text-lg font-bold text-[#141614] tabular-nums">
+                  <div className="mt-1 font-mono text-lg font-bold text-[#F4F6FA] tabular-nums">
                     %{bankrollStats.winRate}
-                    <span className="ml-1.5 text-xs font-normal text-[#767C74]">
+                    <span className="ml-1.5 text-xs font-normal text-[#5A6376]">
                       ({bankrollStats.wonCount}/{bankrollStats.settledCount})
                     </span>
                   </div>
                 </div>
 
-                <div className="rounded-[2px] border-[1.5px] border-[#141614] bg-[#FCFBF7] p-3.5 shadow-[2px_2px_0_#141614]">
-                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#767C74]">
+                <div className="rounded-lg border border-[#1F2430] bg-[#101217] p-3.5">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#5A6376]">
                     Toplam ROI
                   </div>
                   <div
                     className={`mt-1 font-mono text-lg font-bold tabular-nums ${
                       bankrollStats.roi > 0
-                        ? 'text-[#0F4C3A]'
+                        ? 'text-[#22C55E]'
                         : bankrollStats.roi < 0
-                        ? 'text-[#C8321E]'
-                        : 'text-[#141614]'
+                        ? 'text-[#EF4444]'
+                        : 'text-[#F4F6FA]'
                     }`}
                   >
                     {bankrollStats.roi > 0 ? '+' : ''}
@@ -1988,13 +1943,13 @@ export default function IddaaApp({
                   </div>
                 </div>
 
-                <div className="rounded-[2px] border-[1.5px] border-[#141614] bg-[#FCFBF7] p-3.5 shadow-[2px_2px_0_#141614]">
-                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#767C74]">
+                <div className="rounded-lg border border-[#1F2430] bg-[#101217] p-3.5">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#5A6376]">
                     Kayıtlı Kupon
                   </div>
-                  <div className="mt-1 font-mono text-lg font-bold text-[#141614] tabular-nums">
+                  <div className="mt-1 font-mono text-lg font-bold text-[#F4F6FA] tabular-nums">
                     {bankrollStats.totalCount}
-                    <span className="ml-1.5 text-xs font-semibold text-[#B4690E]">
+                    <span className="ml-1.5 text-xs font-semibold text-[#F59E0B]">
                       ({bankrollStats.pendingCount} bekliyor)
                     </span>
                   </div>
@@ -2005,7 +1960,7 @@ export default function IddaaApp({
               <BankrollCurveChart coupons={filteredCoupons} />
 
               {/* Ledger Filters */}
-              <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[2px] border-[1.5px] border-[#141614] bg-[#FCFBF7] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#1F2430] bg-[#101217] p-3">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {(
                     [
@@ -2019,10 +1974,10 @@ export default function IddaaApp({
                       key={st.id}
                       type="button"
                       onClick={() => setLedgerStatusFilter(st.id)}
-                      className={`rounded-[2px] border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                      className={`rounded border px-2.5 py-1 text-xs font-semibold transition-colors ${
                         ledgerStatusFilter === st.id
-                          ? 'border-[#141614] bg-[#141614] text-[#FCFBF7]'
-                          : 'border-[#D4CCBC] bg-[#F3EFE6] text-[#4A504A] hover:border-[#141614]'
+                          ? 'border-[#22C55E] bg-[#22C55E] text-[#08090C]'
+                          : 'border-[#1F2430] bg-[#08090C] text-[#8E97A8] hover:border-[#2E3647] hover:text-[#F4F6FA]'
                       }`}
                     >
                       {st.label}
@@ -2032,13 +1987,13 @@ export default function IddaaApp({
 
                 {ledgerAuthors.length > 0 && (
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-[10.5px] font-bold uppercase text-[#767C74]">
+                    <span className="font-mono text-[10.5px] font-bold uppercase text-[#5A6376]">
                       Hazırlayan:
                     </span>
                     <select
                       value={ledgerAuthorFilter}
                       onChange={(e) => setLedgerAuthorFilter(e.target.value)}
-                      className="h-8 rounded-[2px] border border-[#141614]/40 bg-[#FFFDF5] px-2.5 text-xs font-semibold text-[#141614] outline-none focus:border-[#0F4C3A]"
+                      className="h-8 rounded border border-[#1F2430] bg-[#08090C] px-2.5 text-xs font-semibold text-[#F4F6FA] outline-none focus:border-[#22C55E]"
                     >
                       <option value="all">Tüm Grup</option>
                       {ledgerAuthors.map((a) => (
@@ -2053,13 +2008,13 @@ export default function IddaaApp({
 
               {/* Saved Coupons List */}
               {filteredCoupons.length === 0 ? (
-                <div className="rounded-[2px] border-[1.5px] border-[#141614] bg-[#FCFBF7] px-6 py-10 text-center">
-                  <Trophy className="mx-auto h-6 w-6 text-[#767C74]" />
-                  <div className="mt-2 font-serif text-sm font-bold text-[#141614]">
+                <div className="rounded-lg border border-[#1F2430] bg-[#101217] px-6 py-10 text-center">
+                  <Trophy className="mx-auto h-6 w-6 text-[#5A6376]" />
+                  <div className="mt-2 text-sm font-bold text-[#F4F6FA]">
                     Kayıtlı Kupon Bulunamadı
                   </div>
-                  <p className="mt-1 text-[11.5px] text-[#4A504A]">
-                    Sağdaki İddaa Kuponundan kupon kaydederek arkadaş grubunun kasa takibini başlatabilirsin.
+                  <p className="mt-1 text-[11.5px] text-[#8E97A8]">
+                    Sağdaki Kupon Stüdyosundan kupon kaydederek arkadaş grubunun kasa takibini başlatabilirsin.
                   </p>
                 </div>
               ) : (
@@ -2076,17 +2031,17 @@ export default function IddaaApp({
                     return (
                       <div
                         key={coupon.id}
-                        className="rounded-[2px] border-[1.5px] border-[#141614] bg-[#FFFDF5] overflow-hidden shadow-[2px_2px_0_#141614]"
+                        className="rounded-lg border border-[#1F2430] bg-[#101217] overflow-hidden"
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#141614]/30 bg-[#E9E3D5]/70 px-4 py-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F2430] bg-[#161922] px-4 py-2.5">
                           <div className="flex flex-wrap items-center gap-2 min-w-0">
-                            <span className="font-serif text-sm font-bold text-[#141614]">
+                            <span className="text-sm font-bold text-[#F4F6FA]">
                               {coupon.name}
                             </span>
-                            <span className="rounded-[2px] border border-[#1D4ED8]/40 bg-[#1D4ED8]/10 px-1.5 py-0.5 text-[10px] font-bold text-[#1D4ED8]">
+                            <span className="rounded border border-[#38BDF8]/35 bg-[#38BDF8]/10 px-1.5 py-0.5 text-[10px] font-bold text-[#38BDF8]">
                               {coupon.author}
                             </span>
-                            <span className="font-mono text-[10px] text-[#767C74] tabular-nums">
+                            <span className="font-mono text-[10px] text-[#5A6376] tabular-nums">
                               {formatCouponDateTime(coupon.createdAt)}
                             </span>
                           </div>
@@ -2098,19 +2053,19 @@ export default function IddaaApp({
                                 const active = coupon.status === st;
                                 const activeStyle =
                                   st === 'tuttu'
-                                    ? 'border-[#0F4C3A] bg-[#0F4C3A] text-[#FCFBF7]'
+                                    ? 'border-[#22C55E] bg-[#22C55E] text-[#08090C]'
                                     : st === 'yattı'
-                                    ? 'border-[#C8321E] bg-[#C8321E] text-[#FCFBF7]'
-                                    : 'border-[#B4690E] bg-[#B4690E] text-[#FCFBF7]';
+                                    ? 'border-[#EF4444] bg-[#EF4444] text-[#F4F6FA]'
+                                    : 'border-[#F59E0B] bg-[#F59E0B] text-[#08090C]';
                                 return (
                                   <button
                                     key={st}
                                     type="button"
                                     onClick={() => handleUpdateCouponStatus(coupon.id, st)}
-                                    className={`rounded-[2px] border px-2 py-0.5 font-mono text-[10px] font-bold uppercase transition-colors ${
+                                    className={`rounded border px-2 py-0.5 font-mono text-[10px] font-bold uppercase transition-colors ${
                                       active
                                         ? activeStyle
-                                        : 'border-[#D4CCBC] bg-[#FCFBF7] text-[#4A504A] hover:border-[#141614]'
+                                        : 'border-[#1F2430] bg-[#08090C] text-[#8E97A8] hover:border-[#2E3647]'
                                     }`}
                                   >
                                     {st}
@@ -2126,40 +2081,40 @@ export default function IddaaApp({
                             {coupon.selections.map((leg, i) => (
                               <div
                                 key={`${coupon.id}-${leg.matchId}-${i}`}
-                                className="flex items-center justify-between gap-2 rounded-[2px] border border-[#D4CCBC] bg-[#FCFBF7] px-2.5 py-1.5 text-xs"
+                                className="flex items-center justify-between gap-2 rounded border border-[#1F2430] bg-[#08090C] px-2.5 py-1.5 text-xs"
                               >
                                 <div className="min-w-0">
-                                  <span className="truncate block font-semibold text-[#141614]">
+                                  <span className="truncate block font-semibold text-[#F4F6FA]">
                                     {leg.matchName}
                                   </span>
-                                  <span className="text-[10.5px] font-bold text-[#0F4C3A]">
+                                  <span className="text-[10.5px] font-bold text-[#22C55E]">
                                     {leg.market}
                                   </span>
                                 </div>
-                                <span className="shrink-0 font-mono text-xs font-bold text-[#141614] tabular-nums">
+                                <span className="shrink-0 font-mono text-xs font-bold text-[#F4F6FA] tabular-nums">
                                   {leg.odds.toFixed(2)}
                                 </span>
                               </div>
                             ))}
                           </div>
 
-                          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-[#141614]/25 pt-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1F2430] pt-2.5">
                             <div className="flex flex-wrap items-center gap-4 font-mono text-xs tabular-nums">
-                              <span className="text-[#4A504A]">
+                              <span className="text-[#8E97A8]">
                                 Oran:{' '}
-                                <strong className="text-[#141614]">
+                                <strong className="text-[#F4F6FA]">
                                   {coupon.totalOdds.toFixed(2)}
                                 </strong>
                               </span>
-                              <span className="text-[#4A504A]">
+                              <span className="text-[#8E97A8]">
                                 Misli:{' '}
-                                <strong className="text-[#141614]">
+                                <strong className="text-[#F4F6FA]">
                                   {coupon.stake} TL
                                 </strong>
                               </span>
-                              <span className="text-[#4A504A]">
+                              <span className="text-[#8E97A8]">
                                 Dönüş:{' '}
-                                <strong className="text-[#141614]">
+                                <strong className="text-[#F4F6FA]">
                                   {payout.toLocaleString('tr-TR', {
                                     maximumFractionDigits: 0,
                                   })}{' '}
@@ -2169,7 +2124,7 @@ export default function IddaaApp({
                               {realized !== null && (
                                 <span
                                   className={`font-bold ${
-                                    realized >= 0 ? 'text-[#0F4C3A]' : 'text-[#C8321E]'
+                                    realized >= 0 ? 'text-[#22C55E]' : 'text-[#EF4444]'
                                   }`}
                                 >
                                   Net: {realized >= 0 ? '+' : ''}
@@ -2199,10 +2154,10 @@ export default function IddaaApp({
                                     // ignore
                                   }
                                 }}
-                                className="inline-flex h-7 items-center gap-1 rounded-[2px] border border-[#D4CCBC] bg-[#FCFBF7] px-2 text-[11px] font-semibold text-[#4A504A] hover:border-[#141614] hover:text-[#141614]"
+                                className="inline-flex h-7 items-center gap-1 rounded border border-[#1F2430] bg-[#08090C] px-2 text-[11px] font-semibold text-[#8E97A8] hover:border-[#2E3647] hover:text-[#F4F6FA]"
                               >
                                 {copiedCouponId === coupon.id ? (
-                                  <Check className="h-3 w-3 text-[#0F4C3A]" />
+                                  <Check className="h-3 w-3 text-[#22C55E]" />
                                 ) : (
                                   <Copy className="h-3 w-3" />
                                 )}
@@ -2214,7 +2169,7 @@ export default function IddaaApp({
                                   setSelections(coupon.selections);
                                   setStake(coupon.stake);
                                 }}
-                                className="h-7 rounded-[2px] border border-[#D4CCBC] bg-[#FCFBF7] px-2 text-[11px] font-semibold text-[#4A504A] hover:border-[#141614] hover:text-[#141614]"
+                                className="h-7 rounded border border-[#1F2430] bg-[#08090C] px-2 text-[11px] font-semibold text-[#8E97A8] hover:border-[#2E3647] hover:text-[#F4F6FA]"
                               >
                                 Yükle
                               </button>
@@ -2222,7 +2177,7 @@ export default function IddaaApp({
                                 type="button"
                                 onClick={() => handleDeleteCoupon(coupon.id)}
                                 aria-label="Kuponu sil"
-                                className="flex h-7 w-7 items-center justify-center rounded-[2px] border border-[#D4CCBC] bg-[#FCFBF7] text-[#767C74] hover:border-[#C8321E] hover:text-[#C8321E]"
+                                className="flex h-7 w-7 items-center justify-center rounded border border-[#1F2430] bg-[#08090C] text-[#5A6376] hover:border-[#EF4444]/50 hover:text-[#EF4444]"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -2238,7 +2193,7 @@ export default function IddaaApp({
           )}
         </div>
 
-        {/* Sticky Right Paper Ticket Slip + Mobile Bottom Sheet */}
+        {/* Sticky Right Coupon Studio + Mobile Bottom Sheet */}
         <CouponStudio
           selections={selections}
           stake={stake}
@@ -2254,14 +2209,14 @@ export default function IddaaApp({
         />
       </main>
 
-      {/* Broadsheet Colophon Footer */}
-      <footer className="border-t-2 border-[#141614] bg-[#FCFBF7] py-3.5">
-        <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-2 px-3 sm:px-5 text-[11px] text-[#4A504A]">
+      {/* Terminal Footer */}
+      <footer className="border-t border-[#1F2430] bg-[#101217] py-3.5">
+        <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-2 px-3 sm:px-5 text-[11px] text-[#5A6376]">
           <span>
             18+ Sorumlu Oyun • İstatistiksel modeller kesin sonuç garanti etmez; bütçenizi aşmadan oynayın.
           </span>
-          <span className="font-mono font-bold tracking-wider text-[#141614] tabular-nums">
-            SAHA — İSTATİSTİKSEL İDDAA MASASI
+          <span className="font-mono font-bold tracking-wider text-[#8E97A8] tabular-nums">
+            KUPON PRO — İSTATİSTİKSEL İDDAA TERMİNALİ
           </span>
         </div>
       </footer>
@@ -2280,30 +2235,30 @@ export default function IddaaApp({
       {/* Gemini API Key Settings Modal */}
       {apiKeyModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#141614]/65 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
           onClick={(e) => {
             if (e.target === e.currentTarget) setApiKeyModalOpen(false);
           }}
         >
-          <div className="w-full max-w-md rounded-[2px] border-[1.5px] border-[#141614] bg-[#FCFBF7] p-4 shadow-[4px_4px_0_#141614]">
-            <div className="flex items-center justify-between border-b border-[#D4CCBC] pb-3">
+          <div className="w-full max-w-md rounded-lg border border-[#2E3647] bg-[#101217] p-4 shadow-2xl shadow-black/70">
+            <div className="flex items-center justify-between border-b border-[#1F2430] pb-3">
               <div className="flex items-center gap-2">
-                <KeyRound className="h-4 w-4 text-[#0F4C3A]" />
-                <h2 className="font-serif text-sm font-bold text-[#141614]">
+                <KeyRound className="h-4 w-4 text-[#22C55E]" />
+                <h2 className="text-sm font-bold text-[#F4F6FA]">
                   AI API Anahtarı Ayarları
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setApiKeyModalOpen(false)}
-                className="rounded-[2px] border border-[#141614] p-1 text-[#141614] hover:bg-[#141614] hover:text-[#FCFBF7]"
+                className="rounded border border-[#1F2430] bg-[#08090C] p-1 text-[#8E97A8] hover:border-[#2E3647] hover:text-[#F4F6FA]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
 
             <div className="mt-3 space-y-3">
-              <p className="text-xs leading-relaxed text-[#4A504A]">
+              <p className="text-xs leading-relaxed text-[#8E97A8]">
                 İsteğe bağlı Gemini API anahtarı girersen AI Taktik Raporu ve Kupon Denetimi canlı model üzerinden çalışır. Boş bırakıldığında dahili istatistik motoru otomatik devrededir. Anahtar yalnızca tarayıcında saklanır.
               </p>
               <input
@@ -2311,7 +2266,7 @@ export default function IddaaApp({
                 value={apiKeyDraft}
                 onChange={(e) => setApiKeyDraft(e.target.value)}
                 placeholder="AIzaSy..."
-                className="h-9 w-full rounded-[2px] border border-[#141614]/40 bg-[#FFFDF5] px-3 font-mono text-xs text-[#141614] placeholder-[#767C74] outline-none focus:border-[#0F4C3A]"
+                className="h-9 w-full rounded border border-[#1F2430] bg-[#08090C] px-3 font-mono text-xs text-[#F4F6FA] placeholder-[#5A6376] outline-none focus:border-[#22C55E]"
               />
               <div className="flex items-center justify-end gap-2 pt-1">
                 {apiKey && (
@@ -2327,7 +2282,7 @@ export default function IddaaApp({
                       }
                       setApiKeyModalOpen(false);
                     }}
-                    className="h-8 rounded-[2px] border border-[#C8321E] px-3 text-xs font-semibold text-[#C8321E] hover:bg-[#C8321E]/10"
+                    className="h-8 rounded border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 text-xs font-semibold text-[#EF4444] hover:bg-[#EF4444]/20"
                   >
                     Temizle
                   </button>
@@ -2335,7 +2290,7 @@ export default function IddaaApp({
                 <button
                   type="button"
                   onClick={handleSaveApiKey}
-                  className="h-8 rounded-[2px] border-[1.5px] border-[#141614] bg-[#0F4C3A] px-3.5 text-xs font-bold text-[#FCFBF7] shadow-[2px_2px_0_#141614]"
+                  className="h-8 rounded bg-[#22C55E] px-3.5 text-xs font-bold text-[#08090C] hover:bg-[#22C55E]/90"
                 >
                   Kaydet
                 </button>
