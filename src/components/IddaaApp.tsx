@@ -707,9 +707,13 @@ export default function IddaaApp({
       .sort((a, b) => a.priority - b.priority);
   }, [filteredBulletinMatches]);
 
-  // Live Precomputed Quick Presets (with real combined odds & Bugün vs 2-3 Gün horizon)
+  // Live Precomputed Quick Presets (respects Bugün/2-3 Gün AND Karışık/Futbol/Basket sportFilter)
   const presetKits = useMemo(() => {
-    const upcomingPool = matches.filter((m) => m.status === 'upcoming');
+    const sportFiltered =
+      sportFilter === 'all'
+        ? matches
+        : matches.filter((m) => m.sport === sportFilter);
+    const upcomingPool = sportFiltered.filter((m) => m.status === 'upcoming');
     const horizonPool =
       presetHorizon === 'today'
         ? upcomingPool.filter((m) => getDayDiffFromToday(m.date) === 0)
@@ -719,7 +723,7 @@ export default function IddaaApp({
         ? horizonPool
         : horizonPool.length >= 3
         ? horizonPool
-        : matches;
+        : sportFiltered;
 
     // 1) Düşük Risk (3M): Prioritize real-odds verified matches with high-hit-rate safe markets (MS 1/2, 1X/X2, 1.5Ü)
     const realVerified = sourcePool.filter((m) => !m.odds.isEstimated);
@@ -996,7 +1000,7 @@ export default function IddaaApp({
       yuzluk: { picks: yuzluk, totalOdds: calcOdds(yuzluk) },
       cilgin5: { picks: cilgin5, totalOdds: calcOdds(cilgin5) },
     };
-  }, [matches, presetHorizon]);
+  }, [matches, presetHorizon, sportFilter]);
 
   const activePreset = useMemo(() => {
     if (selections.length === 0) return null;
@@ -1567,13 +1571,13 @@ export default function IddaaApp({
                     Filtre
                   </button>
 
-                  {/* Desktop Sport Segmented Toggle */}
+                  {/* Desktop Sport Segmented Toggle (Karışık / Sadece Futbol / Sadece Basket) */}
                   <div className="hidden lg:flex items-center rounded border border-[#1F2430] bg-[#08090C] p-0.5">
                     {(
                       [
-                        { id: 'all', label: 'Tümü' },
-                        { id: 'football', label: 'Futbol' },
-                        { id: 'basketball', label: 'Basketbol' },
+                        { id: 'all', label: 'Karışık' },
+                        { id: 'football', label: 'Sadece Futbol' },
+                        { id: 'basketball', label: 'Sadece Basket' },
                       ] as Array<{ id: SportFilter; label: string }>
                     ).map((s) => (
                       <button
@@ -1583,9 +1587,9 @@ export default function IddaaApp({
                           setSportFilter(s.id);
                           setLeagueFilter('all');
                         }}
-                        className={`rounded px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                        className={`rounded px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
                           sportFilter === s.id
-                            ? 'bg-[#161922] text-[#F4F6FA]'
+                            ? 'bg-[#22C55E] text-[#08090C]'
                             : 'text-[#8E97A8] hover:text-[#F4F6FA]'
                         }`}
                       >
@@ -1597,6 +1601,33 @@ export default function IddaaApp({
 
                 {/* Live Odds Quick-Slip Presets — single-line horizontal scroll on mobile, wrap on desktop */}
                 <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0 no-scrollbar">
+                  {/* Mobile Sport Switch right in the bar (Karışık / Futbol / Basket) */}
+                  <div className="inline-flex lg:hidden h-8 shrink-0 items-center rounded border border-[#262E40] bg-[#08090C] p-0.5">
+                    {(
+                      [
+                        { id: 'all', label: 'Karışık' },
+                        { id: 'football', label: 'Futbol' },
+                        { id: 'basketball', label: 'Basket' },
+                      ] as Array<{ id: SportFilter; label: string }>
+                    ).map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => {
+                          setSportFilter(s.id);
+                          setLeagueFilter('all');
+                        }}
+                        className={`h-full rounded px-2 text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                          sportFilter === s.id
+                            ? 'bg-[#22C55E] text-[#08090C]'
+                            : 'text-[#8E97A8]'
+                        }`}
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+
                   {/* Horizon Switch: Sadece Bugün vs 2-3 Gün */}
                   <div className="inline-flex h-8 shrink-0 items-center rounded border border-[#262E40] bg-[#08090C] p-0.5">
                     <button
