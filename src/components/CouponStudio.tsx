@@ -502,8 +502,16 @@ export default function CouponStudio({
                     Tutma Olasılığı
                   </div>
                   <div className="mt-0.5 font-mono text-sm font-bold text-[#F4F6FA] tabular-nums">
-                    %{analysis.simulation.hitProbability.toFixed(1)}
+                    {analysis.simulation.hitProbability >= 1
+                      ? `%${analysis.simulation.hitProbability.toFixed(1)}`
+                      : `%${analysis.simulation.hitProbability.toFixed(2)}`}
                   </div>
+                  {analysis.simulation.hitProbability > 0 &&
+                    analysis.simulation.hitProbability < 2 && (
+                      <div className="font-mono text-[9.5px] text-[#8E97A8] tabular-nums">
+                        ~{Math.round(100 / analysis.simulation.hitProbability).toLocaleString('tr-TR')}&apos;de 1
+                      </div>
+                    )}
                 </div>
                 <div className="rounded border border-[#1F2430] bg-[#101217] p-2">
                   <div className="text-[10px] font-medium text-[#5A6376]">

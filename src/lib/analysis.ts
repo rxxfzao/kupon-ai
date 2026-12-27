@@ -944,9 +944,15 @@ function runCouponMonteCarlo(
     if (allHit) hitCount++;
   }
 
-  const hitRatio = hitCount / iterations;
-  const hitProbability = Math.round(hitRatio * 1000) / 10;
-  const expectedReturn = hitRatio * potentialPayout;
+  const exactProb = probs.reduce((acc, p) => acc * p, 1);
+  const mcRatio = hitCount / iterations;
+  // For rare jackpot coupons (<1%), use exact analytical probability so Monte Carlo sampling never shows 0.0%
+  const effectiveRatio = exactProb < 0.01 ? exactProb : mcRatio;
+  const hitProbability =
+    effectiveRatio >= 0.01
+      ? Math.round(effectiveRatio * 1000) / 10
+      : Math.max(0.01, Math.round(effectiveRatio * 10000) / 100);
+  const expectedReturn = effectiveRatio * potentialPayout;
   const expectedValueTL = Math.round((expectedReturn - stake) * 100) / 100;
   const expectedRoiPct =
     stake > 0 ? Math.round(((expectedReturn - stake) / stake) * 1000) / 10 : 0;
