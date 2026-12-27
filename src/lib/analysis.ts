@@ -192,72 +192,89 @@ export function analyzeFootballMatch(
     const awayAttackRaw =
       as.attackIndex > 0 ? as.attackIndex / 100 : as.goalsForPerGame / avg;
 
-    // defenseIndex > 100 means stronger defense (fewer goals conceded), so weakness = 100 / defenseIndex
-    const homeDefWeakness =
-      as.goalsForPerGame >= 0 && hs.defenseIndex > 0
-        ? clamp(100 / hs.defenseIndex, 0.45, 1.95)
-        : clamp(hs.goalsAgainstPerGame / avg, 0.45, 1.95);
-    const awayDefWeakness =
-      hs.goalsForPerGame >= 0 && as.defenseIndex > 0
-        ? clamp(100 / as.defenseIndex, 0.45, 1.95)
-        : clamp(as.goalsAgainstPerGame / avg, 0.45, 1.95);
+    // Empirical Bayes shrinkage toward league mean (1.0) to prevent small-sample defensive collapse
+    const rawHomeDef =
+      hs.defenseIndex > 0
+        ? clamp(100 / hs.defenseIndex, 0.55, 1.75)
+        : clamp(hs.goalsAgainstPerGame / avg, 0.55, 1.75);
+    const rawAwayDef =
+      as.defenseIndex > 0
+        ? clamp(100 / as.defenseIndex, 0.55, 1.75)
+        : clamp(as.goalsAgainstPerGame / avg, 0.55, 1.75);
 
-    const homeAttack = clamp(
-      homeAttackRaw * 0.65 + (hs.goalsForPerGame / avg) * 0.35,
-      0.45,
-      2.15
-    );
-    const awayAttack = clamp(
-      awayAttackRaw * 0.65 + (as.goalsForPerGame / avg) * 0.35,
-      0.45,
-      2.15
-    );
+    const homeDefWeakness = clamp(rawHomeDef * 0.55 + 0.45, 0.74, 1.42);
+    const awayDefWeakness = clamp(rawAwayDef * 0.55 + 0.45, 0.74, 1.42);
+
+    const rawHomeAtt = homeAttackRaw * 0.65 + (hs.goalsForPerGame / avg) * 0.35;
+    const rawAwayAtt = awayAttackRaw * 0.65 + (as.goalsForPerGame / avg) * 0.35;
+    const homeAttack = clamp(rawHomeAtt * 0.55 + 0.45, 0.72, 1.48);
+    const awayAttack = clamp(rawAwayAtt * 0.55 + 0.45, 0.72, 1.48);
 
     // Subtle PPG strength anchor + recency-weighted form momentum
-    const ppgDelta = clamp((hs.ppg - as.ppg) * 0.045, -0.1, 0.1);
-    const homeMomentum = 0.89 + homeForm * 0.22;
-    const awayMomentum = 0.89 + awayForm * 0.22;
+    const ppgDelta = clamp((hs.ppg - as.ppg) * 0.04, -0.09, 0.09);
+    const homeMomentum = 0.93 + homeForm * 0.14;
+    const awayMomentum = 0.93 + awayForm * 0.14;
 
-    // Home field adjustment (~1.12x attack, ~0.91x away attack)
+    // Home field adjustment (~1.11x home, ~0.92x away)
     lambdaHome = clamp(
-      avg * homeAttack * awayDefWeakness * 1.12 * homeMomentum * (1 + ppgDelta),
-      0.36,
-      3.35
+      avg * homeAttack * awayDefWeakness * 1.11 * homeMomentum * (1 + ppgDelta),
+      0.65,
+      3.15
     );
     lambdaAway = clamp(
-      avg * awayAttack * homeDefWeakness * 0.91 * awayMomentum * (1 - ppgDelta),
-      0.3,
-      2.85
+      avg * awayAttack * homeDefWeakness * 0.92 * awayMomentum * (1 - ppgDelta),
+      0.55,
+      2.65
     );
   } else {
     const homeRec = home.winRate || parseRecordWinRate(home.record, 'football');
     const awayRec = away.winRate || parseRecordWinRate(away.record, 'football');
     const homeStrength = clamp(
       homeRec * 0.62 + homeForm * 0.38 + seededOffset(home.name),
-      0.2,
-      0.86
+      0.25,
+      0.85
     );
     const awayStrength = clamp(
       awayRec * 0.62 + awayForm * 0.38 + seededOffset(away.name),
-      0.2,
-      0.86
+      0.25,
+      0.85
     );
     lambdaHome = clamp(
       leagueAvgGoalsPerTeam *
-        (0.7 + homeStrength * 0.95) *
-        (1.24 - awayStrength * 0.46) *
-        1.12,
-      0.42,
-      3.1
+        (0.82 + homeStrength * 0.62) *
+        (1.16 - awayStrength * 0.3) *
+        1.1,
+      0.75,
+      2.95
     );
     lambdaAway = clamp(
       leagueAvgGoalsPerTeam *
-        (0.66 + awayStrength * 0.9) *
-        (1.22 - homeStrength * 0.44) *
-        0.92,
-      0.35,
-      2.65
+        (0.78 + awayStrength * 0.58) *
+        (1.14 - homeStrength * 0.28) *
+        0.93,
+      0.6,
+      2.55
     );
+  }
+
+  // Anchor total expected goals to real bookmaker totalLine when provided, and enforce realistic football floor
+  let totalLambda = lambdaHome + lambdaAway;
+  if (rawOdds?.totalLine && rawOdds.totalLine >= 1.5 && rawOdds.totalLine <= 4.5) {
+    const marketImpliedTotal = rawOdds.totalLine + 0.08;
+    const blendedTotal = totalLambda * 0.58 + marketImpliedTotal * 0.42;
+    const scale = blendedTotal / (totalLambda || 1);
+    lambdaHome *= scale;
+    lambdaAway *= scale;
+    totalLambda = lambdaHome + lambdaAway;
+  }
+  if (totalLambda < 2.1) {
+    const scale = 2.1 / (totalLambda || 1);
+    lambdaHome *= scale;
+    lambdaAway *= scale;
+  } else if (totalLambda > 4.2) {
+    const scale = 4.2 / totalLambda;
+    lambdaHome *= scale;
+    lambdaAway *= scale;
   }
 
   // Dixon-Coles Score Matrix (0..6 goals)
