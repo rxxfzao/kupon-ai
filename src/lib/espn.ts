@@ -13,6 +13,7 @@ import {
   MatchLeaderItem,
   MatchNewsItem,
   MatchOdds,
+  OddsMovement,
   RecentGame,
   SignalAttribution,
   TeamInfo,
@@ -216,6 +217,50 @@ function extractEspnOdds(comp: any, sport: 'football' | 'basketball'): Partial<M
     under25 = moneylineToDecimal(oddsObj?.total?.under?.close?.odds);
   }
 
+  // Opening vs Current Line Movement ("Oranı Düşen Maçlar")
+  const movements: OddsMovement[] = [];
+  const checkMove = (
+    market: string,
+    openRaw: number | string | undefined,
+    closeRaw: number | string | undefined
+  ) => {
+    const o = moneylineToDecimal(openRaw);
+    const c = moneylineToDecimal(closeRaw);
+    if (o && c && o > 1.05 && c > 1.03 && Math.abs(o - c) >= 0.04) {
+      const dropPct = Math.round(((o - c) / o) * 1000) / 10;
+      movements.push({ market, openOdds: o, currentOdds: c, dropPct });
+    }
+  };
+
+  checkMove(
+    'MS 1',
+    oddsObj?.moneyline?.home?.open?.odds,
+    oddsObj?.moneyline?.home?.close?.odds
+  );
+  checkMove(
+    'MS 2',
+    oddsObj?.moneyline?.away?.open?.odds,
+    oddsObj?.moneyline?.away?.close?.odds
+  );
+  if (sport === 'football') {
+    checkMove(
+      'MS X',
+      oddsObj?.moneyline?.draw?.open?.odds,
+      oddsObj?.moneyline?.draw?.close?.odds
+    );
+    const openOverLine = String(oddsObj?.total?.over?.open?.line ?? '').toLowerCase();
+    if (overLine === 'o2.5' && openOverLine === 'o2.5') {
+      checkMove(
+        '2.5 Üst',
+        oddsObj?.total?.over?.open?.odds,
+        oddsObj?.total?.over?.close?.odds
+      );
+    }
+  }
+
+  const drops = movements.filter((m) => m.dropPct >= 3.5).sort((a, b) => b.dropPct - a.dropPct);
+  const biggestDrop = drops[0];
+
   return {
     home,
     away,
@@ -223,6 +268,8 @@ function extractEspnOdds(comp: any, sport: 'football' | 'basketball'): Partial<M
     over25,
     under25,
     totalLine: overUnder,
+    ...(movements.length > 0 ? { movements } : {}),
+    ...(biggestDrop ? { biggestDrop } : {}),
   };
 }
 

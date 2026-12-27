@@ -339,6 +339,52 @@ export function analyzeFootballMatch(
     if (h >= 1 && a >= 1) bttsProb += p;
   }
 
+  // Turkish İddaa Popular Combo & Team-Goal Probabilities from exact Dixon-Coles matrix
+  let ms1Over15Prob = 0;
+  let ms2Over15Prob = 0;
+  let ms1Over25Prob = 0;
+  let ms2Over25Prob = 0;
+  let homeOver15Prob = 0;
+  let awayOver15Prob = 0;
+  for (const item of rawProbs) {
+    const p = item.rawP / norm;
+    const h = item.home;
+    const a = item.away;
+    if (h > a && h + a >= 2) ms1Over15Prob += p;
+    if (a > h && h + a >= 2) ms2Over15Prob += p;
+    if (h > a && h + a >= 3) ms1Over25Prob += p;
+    if (a > h && h + a >= 3) ms2Over25Prob += p;
+    if (h >= 2) homeOver15Prob += p;
+    if (a >= 2) awayOver15Prob += p;
+  }
+
+  // Exact HT/FT (İY/MS) via 44% 1st-half / 56% 2nd-half Poisson split
+  const lH1 = lambdaHome * 0.44;
+  const lA1 = lambdaAway * 0.44;
+  const lH2 = lambdaHome * 0.56;
+  const lA2 = lambdaAway * 0.56;
+  let htft11 = 0;
+  let htftX1 = 0;
+  let htftX2 = 0;
+  let htft22 = 0;
+  for (let h1 = 0; h1 <= 3; h1++) {
+    for (let a1 = 0; a1 <= 3; a1++) {
+      const p1 = poisson(lH1, h1) * poisson(lA1, a1);
+      for (let h2 = 0; h2 <= 4; h2++) {
+        for (let a2 = 0; a2 <= 4; a2++) {
+          const p2 = poisson(lH2, h2) * poisson(lA2, a2);
+          const pTot = p1 * p2;
+          const fh = h1 + h2;
+          const fa = a1 + a2;
+          if (h1 > a1 && fh > fa) htft11 += pTot;
+          else if (h1 === a1 && fh > fa) htftX1 += pTot;
+          else if (h1 === a1 && fa > fh) htftX2 += pTot;
+          else if (a1 > h1 && fa > fh) htft22 += pTot;
+        }
+      }
+    }
+  }
+
   // First-half Over 0.5 Goals (~44% of expected full-match goals)
   const firstHalfOver05ProbRaw = clamp(
     1 - Math.exp(-0.44 * (lambdaHome + lambdaAway)),
@@ -363,6 +409,8 @@ export function analyzeFootballMatch(
     bttsNo: rawOdds?.bttsNo ?? roundOdds(1 - bttsProb, 1.05),
     totalLine: rawOdds?.totalLine,
     isEstimated,
+    ...(rawOdds?.movements ? { movements: rawOdds.movements } : {}),
+    ...(rawOdds?.biggestDrop ? { biggestDrop: rawOdds.biggestDrop } : {}),
   };
 
   const makeRow = (
@@ -408,6 +456,16 @@ export function analyzeFootballMatch(
     ),
     makeRow('KG Var', 'ozel', bttsProb, odds.bttsYes!),
     makeRow('KG Yok', 'ozel', 1 - bttsProb, odds.bttsNo!),
+    makeRow('MS 1 & 1.5 Üst', 'ozel', ms1Over15Prob, roundOdds(ms1Over15Prob, 1.07)),
+    makeRow('MS 2 & 1.5 Üst', 'ozel', ms2Over15Prob, roundOdds(ms2Over15Prob, 1.07)),
+    makeRow('MS 1 & 2.5 Üst', 'ozel', ms1Over25Prob, roundOdds(ms1Over25Prob, 1.08)),
+    makeRow('MS 2 & 2.5 Üst', 'ozel', ms2Over25Prob, roundOdds(ms2Over25Prob, 1.08)),
+    makeRow('Ev 1.5 Üst', 'ozel', homeOver15Prob, roundOdds(homeOver15Prob, 1.06)),
+    makeRow('Dep 1.5 Üst', 'ozel', awayOver15Prob, roundOdds(awayOver15Prob, 1.06)),
+    makeRow('İY/MS 1/1', 'ozel', htft11, roundOdds(htft11, 1.09)),
+    makeRow('İY/MS X/1', 'ozel', htftX1, roundOdds(htftX1, 1.1)),
+    makeRow('İY/MS X/2', 'ozel', htftX2, roundOdds(htftX2, 1.1)),
+    makeRow('İY/MS 2/2', 'ozel', htft22, roundOdds(htft22, 1.09)),
   ];
 
   const totalXg = lambdaHome + lambdaAway;
@@ -632,6 +690,8 @@ export function analyzeBasketballMatch(
     away: rawOdds?.away ?? roundOdds(awayWinProb, 1.05),
     totalLine,
     isEstimated,
+    ...(rawOdds?.movements ? { movements: rawOdds.movements } : {}),
+    ...(rawOdds?.biggestDrop ? { biggestDrop: rawOdds.biggestDrop } : {}),
   };
 
   const makeRow = (

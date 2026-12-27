@@ -40,6 +40,13 @@ export interface TeamInfo {
   standing?: TeamStandingStats;
 }
 
+export interface OddsMovement {
+  market: string; // e.g. 'MS 1', 'MS 2', '2.5 Üst'
+  openOdds: number;
+  currentOdds: number;
+  dropPct: number; // positive = odd dropped (sharp money inflow)
+}
+
 export interface MatchOdds {
   home: number;
   draw?: number;
@@ -52,6 +59,8 @@ export interface MatchOdds {
   bttsNo?: number;
   totalLine?: number;
   isEstimated: boolean;
+  movements?: OddsMovement[];
+  biggestDrop?: OddsMovement;
 }
 
 export interface ScoreProb {

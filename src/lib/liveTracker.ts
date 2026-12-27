@@ -27,6 +27,40 @@ export function evaluateLegStatus(
 
   const market = sel.market.toLowerCase();
 
+  // Combo Markets: MS 1 & 1.5 Üst / MS 2 & 2.5 Üst etc.
+  if (market.includes('&')) {
+    const [sidePart, goalPart] = market.split('&').map((s) => s.trim());
+    const sideOk = sidePart.includes('1')
+      ? h > a
+      : sidePart.includes('2')
+      ? a > h
+      : h === a;
+    const lineMatch = goalPart?.match(/(\d+(?:\.\d+)?)/);
+    const line = lineMatch ? parseFloat(lineMatch[1]) : 1.5;
+    const goalOk = goalPart?.includes('alt') ? total < line : total > line;
+    const bothOk = sideOk && goalOk;
+    return {
+      state: isFinished ? (bothOk ? 'won' : 'lost') : bothOk ? 'winning' : 'losing',
+      scoreText,
+      minuteText,
+      badgeText: isFinished ? (bothOk ? 'TUTTU' : 'YATTI') : bothOk ? 'TUTUYOR' : 'BEKLİYOR',
+    };
+  }
+
+  // Team Goals (Ev 1.5 Üst / Dep 1.5 Üst)
+  if (market.startsWith('ev 1.5')) {
+    const hit = h >= 2;
+    if (hit) return { state: 'won', scoreText, minuteText, badgeText: 'TUTTU' };
+    if (isFinished) return { state: 'lost', scoreText, minuteText, badgeText: 'YATTI' };
+    return { state: 'losing', scoreText, minuteText, badgeText: `${2 - h} ev golü lazım` };
+  }
+  if (market.startsWith('dep 1.5')) {
+    const hit = a >= 2;
+    if (hit) return { state: 'won', scoreText, minuteText, badgeText: 'TUTTU' };
+    if (isFinished) return { state: 'lost', scoreText, minuteText, badgeText: 'YATTI' };
+    return { state: 'losing', scoreText, minuteText, badgeText: `${2 - a} dep golü lazım` };
+  }
+
   // Exact Score (Skor X-Y)
   if (market.startsWith('skor ')) {
     const target = market.replace('skor ', '').trim();

@@ -1399,6 +1399,53 @@ export default function MatchCenterModal({
                 )}
               </div>
 
+              {/* Opening -> Current Line Movement ("Oran Hareketi") */}
+              {match.odds.movements && match.odds.movements.length > 0 && (
+                <div className="rounded-md border border-[#F59E0B]/35 bg-[#08090C] p-3">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#F59E0B]">
+                      Piyasa Oran Hareketi (Açılış → Güncel)
+                    </span>
+                    <span className="text-[10px] text-[#8E97A8]">
+                      Düşen oran = para akışı
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {match.odds.movements.map((mv) => {
+                      const isDrop = mv.dropPct > 0;
+                      return (
+                        <div
+                          key={mv.market}
+                          className={`inline-flex items-center gap-2 rounded border px-2.5 py-1.5 font-mono text-xs tabular-nums ${
+                            isDrop
+                              ? 'border-[#22C55E]/40 bg-[#22C55E]/10'
+                              : 'border-[#1F2430] bg-[#101217]'
+                          }`}
+                        >
+                          <span className="font-sans text-[11px] font-semibold text-[#F4F6FA]">
+                            {mv.market}
+                          </span>
+                          <span className="text-[#5A6376] line-through">
+                            {mv.openOdds.toFixed(2)}
+                          </span>
+                          <span className="text-[#8E97A8]">→</span>
+                          <span className="font-bold text-[#F4F6FA]">
+                            {mv.currentOdds.toFixed(2)}
+                          </span>
+                          <span
+                            className={`text-[10px] font-bold ${
+                              isDrop ? 'text-[#22C55E]' : 'text-[#EF4444]'
+                            }`}
+                          >
+                            {isDrop ? `↓-${mv.dropPct.toFixed(1)}%` : `↑+${Math.abs(mv.dropPct).toFixed(1)}%`}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Complete Market Table */}
               <div className="overflow-hidden rounded-md border border-[#1F2430] bg-[#08090C]">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F2430] bg-[#161922] px-3.5 py-2.5">

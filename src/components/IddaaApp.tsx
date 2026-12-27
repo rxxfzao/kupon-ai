@@ -43,7 +43,7 @@ export interface IddaaAppProps {
 type MainView = 'bulletin' | 'scanner' | 'spotlight' | 'bankroll';
 type DateFilter = 'all' | 'live' | 'today' | 'tomorrow' | 'plus2';
 type SportFilter = 'all' | SportType;
-type SharpFilter = 'all' | 'banko' | 'over25' | 'btts' | 'pro';
+type SharpFilter = 'all' | 'dropping' | 'banko' | 'over25' | 'btts' | 'pro';
 type ScannerCategory = 'all' | 'banko' | 'over25' | 'btts' | 'surprise';
 type ScannerSort = 'probability' | 'xg' | 'odds' | 'kelly';
 
@@ -617,6 +617,9 @@ export default function IddaaApp({
     const q = searchQuery.trim().toLowerCase();
     return dateAndSportMatches.filter((m) => {
       if (leagueFilter !== 'all' && m.leagueId !== leagueFilter) return false;
+      if (sharpFilter === 'dropping' && !(m.odds.biggestDrop && m.odds.biggestDrop.dropPct >= 4)) {
+        return false;
+      }
       if (sharpFilter === 'banko' && m.analysis.bestPick.probability < 64) {
         return false;
       }
@@ -1679,6 +1682,7 @@ export default function IddaaApp({
                   {(
                     [
                       { id: 'all', label: 'Tümü' },
+                      { id: 'dropping', label: 'Oranı Düşenler' },
                       { id: 'banko', label: 'Banko ≥%64' },
                       { id: 'over25', label: '2.5 Üst ≥%58' },
                       { id: 'btts', label: 'KG Var ≥%56' },

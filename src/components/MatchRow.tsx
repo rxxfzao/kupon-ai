@@ -363,6 +363,14 @@ export default function MatchRow({
               </span>
             </>
           )}
+          {match.odds.biggestDrop && match.odds.biggestDrop.dropPct >= 4 && (
+            <span
+              title={`Oran Düşüşü: ${match.odds.biggestDrop.market} (${match.odds.biggestDrop.openOdds.toFixed(2)} → ${match.odds.biggestDrop.currentOdds.toFixed(2)})`}
+              className="mt-1 inline-flex items-center rounded border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-1 py-[1px] font-mono text-[9px] font-bold text-[#F59E0B] tabular-nums whitespace-nowrap"
+            >
+              ↓{match.odds.biggestDrop.market} -{Math.round(match.odds.biggestDrop.dropPct)}%
+            </span>
+          )}
         </div>
 
         {/* Matchup */}
@@ -514,6 +522,11 @@ export default function MatchRow({
             >
               {compactBestMarket(bestPick.market)} %{bestPick.probability}
             </span>
+            {match.odds.biggestDrop && match.odds.biggestDrop.dropPct >= 4 && (
+              <span className="shrink-0 rounded border border-[#F59E0B]/45 bg-[#F59E0B]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#FBBF24] tabular-nums">
+                ↓{match.odds.biggestDrop.market} -{Math.round(match.odds.biggestDrop.dropPct)}%
+              </span>
+            )}
           </div>
 
           <button
