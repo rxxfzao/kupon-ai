@@ -717,7 +717,7 @@ export default function IddaaApp({
     const gol3: CouponSelection[] = [...sourcePool]
       .filter((m) => m.sport === 'football' && typeof m.analysis.over25Prob === 'number')
       .sort((a, b) => (b.analysis.over25Prob ?? 0) - (a.analysis.over25Prob ?? 0))
-      .slice(0, 3)
+      .slice(0, 4)
       .map((m) => {
         const prob = m.analysis.over25Prob ?? 55;
         const odds = m.odds.over25 ?? 1.82;
@@ -1584,7 +1584,7 @@ export default function IddaaApp({
                       },
                       {
                         id: 'gol3' as const,
-                        label: 'Gol Odaklı',
+                        label: 'Sadece 2.5 Üst',
                         count: presetKits.gol3.picks.length,
                         odds: presetKits.gol3.totalOdds,
                         bar: 'bg-[#38BDF8]',
