@@ -290,10 +290,12 @@ export default function MatchRow({
         }
         title={`${cell.market} • Model: %${cell.probability}`}
         className={`relative flex flex-col items-center justify-center rounded border transition-colors ${
-          compact ? 'h-10 flex-1 px-1' : 'h-[36px] w-[45px]'
+          compact ? 'h-11 flex-1 px-1' : 'h-[36px] w-[45px]'
         } ${
           isSelected
             ? 'border-[#22C55E] bg-[#22C55E] text-[#08090C]'
+            : compact
+            ? 'border-[#2C3549] bg-[#1C2333] text-[#F8FAFC] active:bg-[#263046]'
             : 'border-[#1F2430] bg-[#08090C] text-[#F4F6FA] hover:border-[#2E3647] hover:bg-[#161922]'
         }`}
       >
@@ -306,8 +308,12 @@ export default function MatchRow({
           />
         )}
         <span
-          className={`text-[9px] font-semibold leading-none ${
-            isSelected ? 'text-[#08090C]/75' : 'text-[#5A6376]'
+          className={`text-[9.5px] font-semibold leading-none ${
+            isSelected
+              ? 'text-[#08090C]/80'
+              : compact
+              ? 'text-[#9BA8BE]'
+              : 'text-[#5A6376]'
           }`}
         >
           {cell.shortLabel}
@@ -480,129 +486,105 @@ export default function MatchRow({
         </div>
       </div>
 
-      {/* Compact Responsive Card (< xl) */}
-      <div className="flex flex-col gap-2.5 p-3 xl:hidden">
-        {/* Top Row: Clear Date + Time, Projection, Report */}
+      {/* Clean, High-Contrast Mobile Card (< xl) */}
+      <div className="flex flex-col gap-3 bg-[#141A26] p-3.5 xl:hidden">
+        {/* Top Row: Clear Date + Time, AI Pick pill, Report */}
         <div className="flex items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1.5 min-w-0">
             {match.status === 'live' ? (
-              <span className="inline-flex items-center gap-1.5 rounded border border-[#EF4444]/40 bg-[#EF4444]/15 px-2 py-0.5 font-mono text-[10.5px] font-bold text-[#EF4444] tabular-nums">
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded border border-[#EF4444]/50 bg-[#EF4444]/15 px-2 py-0.5 font-mono text-[10.5px] font-bold text-[#FF6B6B] tabular-nums">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#EF4444] animate-live-dot" />
                 CANLI • {timeInfo.timeLabel}
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 rounded border border-[#1F2430] bg-[#08090C] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#F4F6FA] tabular-nums">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded border border-[#2C3549] bg-[#1C2333] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#F8FAFC] tabular-nums">
                 <span
                   className={
-                    timeInfo.dayLabel === 'Bugün' ? 'text-[#22C55E]' : 'text-[#8E97A8]'
+                    timeInfo.dayLabel === 'Bugün' ? 'text-[#4ADE80]' : 'text-[#CBD5E1]'
                   }
                 >
                   {timeInfo.dayLabel}
                 </span>
-                <span className="text-[#5A6376]">•</span>
+                <span className="text-[#64748B]">•</span>
                 <span>{timeInfo.timeLabel}</span>
               </span>
             )}
-            <span className="rounded border border-[#1F2430] bg-[#08090C] px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-[#8E97A8] tabular-nums">
-              {match.analysis.predictedScore}
-              {hasXg
-                ? ` (${match.analysis.expectedHomeGoals!.toFixed(1)}-${match.analysis.expectedAwayGoals!.toFixed(1)} xG)`
-                : ''}
+            <span
+              className={`truncate rounded border px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums ${confidenceStyle}`}
+            >
+              {compactBestMarket(bestPick.market)} %{bestPick.probability}
             </span>
           </div>
 
           <button
             type="button"
             onClick={() => onOpenReport(match)}
-            className="inline-flex items-center gap-0.5 rounded border border-[#1F2430] bg-[#08090C] px-2 py-1 text-[11px] font-semibold text-[#8E97A8] hover:border-[#2E3647] hover:bg-[#161922] hover:text-[#F4F6FA]"
+            className="inline-flex shrink-0 items-center gap-0.5 rounded border border-[#2C3549] bg-[#1C2333] px-2.5 py-1 text-[11px] font-semibold text-[#E2E8F0] active:bg-[#263046]"
           >
-            Rapor
-            <ChevronRight className="h-3 w-3" />
+            Analiz
+            <ChevronRight className="h-3.5 w-3.5 text-[#4ADE80]" />
           </button>
         </div>
 
         {/* Teams */}
         <div
           onClick={() => onOpenReport(match)}
-          className="flex cursor-pointer flex-col gap-1.5"
+          className="flex cursor-pointer flex-col gap-2"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <TeamCrest logo={match.homeTeam.logo} name={match.homeTeam.name} />
-              <span className="truncate text-[13.5px] font-semibold text-[#F4F6FA]">
+              <span className="truncate text-[14px] font-semibold text-[#FFFFFF]">
                 {match.homeTeam.name}
               </span>
               {match.homeTeam.standing && (
-                <span className="rounded border border-[#1F2430] bg-[#08090C] px-1 font-mono text-[10px] font-semibold text-[#8E97A8] tabular-nums">
+                <span className="shrink-0 rounded bg-[#1F283B] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#9BA8BE] tabular-nums">
                   #{match.homeTeam.standing.rank}
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            {isLiveOrDone ? (
+              <span
+                className={`font-mono text-[15px] font-bold tabular-nums ${
+                  match.status === 'live' ? 'text-[#FF6B6B]' : 'text-[#FFFFFF]'
+                }`}
+              >
+                {match.homeScore ?? 0}
+              </span>
+            ) : (
               <FormDots form={match.homeTeam.form} />
-              {isLiveOrDone && (
-                <span
-                  className={`font-mono text-[13px] font-bold tabular-nums ${
-                    match.status === 'live' ? 'text-[#EF4444]' : 'text-[#F4F6FA]'
-                  }`}
-                >
-                  {match.homeScore ?? 0}
-                </span>
-              )}
-            </div>
+            )}
           </div>
 
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <TeamCrest logo={match.awayTeam.logo} name={match.awayTeam.name} />
-              <span className="truncate text-[13.5px] font-medium text-[#8E97A8]">
+              <span className="truncate text-[14px] font-medium text-[#D8E1F0]">
                 {match.awayTeam.name}
               </span>
               {match.awayTeam.standing && (
-                <span className="rounded border border-[#1F2430] bg-[#08090C] px-1 font-mono text-[10px] font-semibold text-[#5A6376] tabular-nums">
+                <span className="shrink-0 rounded bg-[#1F283B] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#9BA8BE] tabular-nums">
                   #{match.awayTeam.standing.rank}
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            {isLiveOrDone ? (
+              <span
+                className={`font-mono text-[15px] font-bold tabular-nums ${
+                  match.status === 'live' ? 'text-[#FF6B6B]' : 'text-[#CBD5E1]'
+                }`}
+              >
+                {match.awayScore ?? 0}
+              </span>
+            ) : (
               <FormDots form={match.awayTeam.form} />
-              {isLiveOrDone && (
-                <span
-                  className={`font-mono text-[13px] font-bold tabular-nums ${
-                    match.status === 'live' ? 'text-[#EF4444]' : 'text-[#8E97A8]'
-                  }`}
-                >
-                  {match.awayScore ?? 0}
-                </span>
-              )}
-            </div>
+            )}
           </div>
         </div>
 
-        {/* Bottom Row: Inline Odds + AI Edge */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="flex flex-1 items-center gap-1 min-w-[230px]">
-            {oddCells.map((cell) => renderOddButton(cell, true))}
-          </div>
-          <button
-            type="button"
-            onClick={() =>
-              onTogglePick(
-                match,
-                bestPick.market,
-                bestPick.odds,
-                bestPick.probability,
-                bestPick.confidence
-              )
-            }
-            className={`inline-flex h-10 items-center gap-1.5 rounded border px-2.5 text-[11px] font-bold ${confidenceStyle}`}
-          >
-            <span>{compactBestMarket(bestPick.market)}</span>
-            <span className="font-mono tabular-nums">%{bestPick.probability}</span>
-            <span className="font-mono text-[10px] opacity-80 tabular-nums">
-              K{bestPick.kellyUnit}/10
-            </span>
-          </button>
+        {/* Single Clean Row of Inline Odds */}
+        <div className="flex items-center gap-1.5">
+          {oddCells.map((cell) => renderOddButton(cell, true))}
         </div>
       </div>
     </div>

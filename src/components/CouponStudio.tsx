@@ -234,9 +234,9 @@ export default function CouponStudio({
       : 'border-[#EF4444]/40 text-[#EF4444] bg-[#EF4444]/10';
 
   const studioBody = (
-    <div className="flex h-full flex-col bg-[#101217] text-[#F4F6FA]">
+    <div className="flex min-h-0 flex-1 flex-col bg-[#121620] text-[#F4F6FA]">
       {/* Terminal Studio Header */}
-      <div className="border-b border-[#1F2430] bg-[#161922]/60 px-4 py-3">
+      <div className="shrink-0 border-b border-[#232A3A] bg-[#181D29] px-4 py-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Receipt className="h-4 w-4 text-[#22C55E]" />
@@ -279,7 +279,7 @@ export default function CouponStudio({
       </div>
 
       {/* Scrollable Content */}
-      <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5">
+      <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3.5 overscroll-contain">
         {selections.length === 0 ? (
           <div className="rounded-md border border-[#1F2430] bg-[#08090C] px-4 py-10 text-center">
             <Receipt className="mx-auto h-6 w-6 text-[#5A6376]" />
@@ -777,7 +777,7 @@ export default function CouponStudio({
     <>
       {/* Desktop Sticky Sidebar */}
       <aside className="hidden lg:block lg:w-[360px] shrink-0 sticky top-[104px]">
-        <div className="max-h-[calc(100vh-120px)] overflow-hidden rounded-lg border border-[#1F2430] bg-[#101217]">
+        <div className="flex max-h-[calc(100vh-120px)] flex-col overflow-hidden rounded-lg border border-[#232A3A] bg-[#121620]">
           {studioBody}
         </div>
       </aside>
@@ -819,7 +819,7 @@ export default function CouponStudio({
             if (e.target === e.currentTarget) setMobileOpen(false);
           }}
         >
-          <div className="h-[88vh] w-full overflow-hidden rounded-t-xl border-t border-[#2E3647] bg-[#101217]">
+          <div className="flex h-[88vh] w-full flex-col overflow-hidden rounded-t-xl border-t border-[#2E3647] bg-[#121620]">
             {studioBody}
           </div>
         </div>

@@ -333,6 +333,7 @@ export default function IddaaApp({
   const [sharpFilter, setSharpFilter] = useState<SharpFilter>('all');
   const [leagueFilter, setLeagueFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState<boolean>(false);
   const [collapsedLeagues, setCollapsedLeagues] = useState<Record<string, boolean>>({});
 
   // Opportunity Scanner state
@@ -1461,31 +1462,48 @@ export default function IddaaApp({
           {activeView === 'bulletin' && (
             <>
               {/* Compact Control Bar: Search, Sport Toggle, Quick Presets */}
-              <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#1F2430] bg-[#101217] p-2.5">
-                <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+              <div className="flex flex-col gap-2.5 rounded-lg border border-[#232A3A] bg-[#121620] p-2.5">
+                <div className="flex items-center gap-2">
                   {/* Search */}
-                  <div className="relative flex-1 min-w-[180px] max-w-xs">
-                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#5A6376]" />
+                  <div className="relative flex-1 min-w-0 sm:max-w-xs">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8E97A8]" />
                     <input
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Takım veya lig ara..."
-                      className="h-8 w-full rounded border border-[#1F2430] bg-[#08090C] pl-8 pr-7 text-xs text-[#F4F6FA] placeholder-[#5A6376] outline-none focus:border-[#22C55E]"
+                      className="h-9 sm:h-8 w-full rounded border border-[#262E40] bg-[#0B0E14] pl-8 pr-7 text-xs text-[#F8FAFC] placeholder-[#7C879C] outline-none focus:border-[#22C55E]"
                     />
                     {searchQuery && (
                       <button
                         type="button"
                         onClick={() => setSearchQuery('')}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[#5A6376] hover:text-[#F4F6FA]"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[#8E97A8] hover:text-[#F4F6FA]"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
                     )}
                   </div>
 
-                  {/* Sport Segmented Toggle */}
-                  <div className="flex items-center rounded border border-[#1F2430] bg-[#08090C] p-0.5">
+                  {/* Mobile Filter Drawer Toggle (< lg) */}
+                  <button
+                    type="button"
+                    onClick={() => setMobileFiltersOpen((v) => !v)}
+                    className={`inline-flex lg:hidden h-9 shrink-0 items-center gap-1.5 rounded border px-3 text-xs font-semibold transition-colors ${
+                      mobileFiltersOpen ||
+                      sportFilter !== 'all' ||
+                      sharpFilter !== 'all' ||
+                      leagueFilter !== 'all'
+                        ? 'border-[#22C55E]/60 bg-[#22C55E]/15 text-[#4ADE80]'
+                        : 'border-[#262E40] bg-[#1B2231] text-[#E2E8F0]'
+                    }`}
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                    Filtre
+                  </button>
+
+                  {/* Desktop Sport Segmented Toggle */}
+                  <div className="hidden lg:flex items-center rounded border border-[#1F2430] bg-[#08090C] p-0.5">
                     {(
                       [
                         { id: 'all', label: 'Tümü' },
@@ -1512,8 +1530,8 @@ export default function IddaaApp({
                   </div>
                 </div>
 
-                {/* Live Odds Quick-Slip Presets — Trading-Desk Signal Bar Style */}
-                <div className="flex flex-wrap items-center gap-1.5">
+                {/* Live Odds Quick-Slip Presets — single-line horizontal scroll on mobile, wrap on desktop */}
+                <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0 no-scrollbar">
                   {(
                     [
                       {
@@ -1588,10 +1606,10 @@ export default function IddaaApp({
                         type="button"
                         onClick={() => applyPreset(item.id)}
                         disabled={item.count === 0}
-                        className={`group relative inline-flex h-8 items-center gap-2 overflow-hidden rounded border pl-3 pr-2.5 text-left transition-all cursor-pointer disabled:opacity-40 ${
+                        className={`group relative inline-flex h-8 shrink-0 items-center gap-2 overflow-hidden rounded border pl-3 pr-2.5 text-left transition-all cursor-pointer disabled:opacity-40 ${
                           isActive
                             ? item.activeRing
-                            : 'border-[#1F2430] bg-[#0B0D12] hover:border-[#2E3647] hover:bg-[#131720]'
+                            : 'border-[#262E40] bg-[#161C28] sm:border-[#1F2430] sm:bg-[#0B0D12] hover:border-[#2E3647] hover:bg-[#131720]'
                         }`}
                       >
                         <span
@@ -1618,8 +1636,41 @@ export default function IddaaApp({
                 </div>
               </div>
 
-              {/* Quick Sharp Filters + League Pills */}
-              <div className="space-y-2">
+              {/* Quick Sharp Filters + League Pills (collapsible on mobile, always visible on desktop) */}
+              <div
+                className={`space-y-2.5 ${
+                  mobileFiltersOpen
+                    ? 'block rounded-lg border border-[#232A3A] bg-[#121620] p-3 lg:border-0 lg:bg-transparent lg:p-0'
+                    : 'hidden lg:block'
+                }`}
+              >
+                {/* Mobile-only Sport Switch inside Filter Drawer */}
+                <div className="flex lg:hidden items-center gap-1.5">
+                  {(
+                    [
+                      { id: 'all', label: 'Tüm Sporlar' },
+                      { id: 'football', label: 'Futbol' },
+                      { id: 'basketball', label: 'Basketbol' },
+                    ] as Array<{ id: SportFilter; label: string }>
+                  ).map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => {
+                        setSportFilter(s.id);
+                        setLeagueFilter('all');
+                      }}
+                      className={`flex-1 rounded border py-1.5 text-xs font-semibold transition-colors ${
+                        sportFilter === s.id
+                          ? 'border-[#22C55E] bg-[#22C55E]/15 text-[#4ADE80]'
+                          : 'border-[#262E40] bg-[#1B2231] text-[#CBD5E1]'
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#5A6376] mr-1">
                     <SlidersHorizontal className="h-3 w-3" />
