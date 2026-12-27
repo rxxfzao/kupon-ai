@@ -176,10 +176,39 @@ export interface MatchNewsItem {
   published?: string;
 }
 
+export interface InjuryItem {
+  teamName: string;
+  playerName: string;
+  position?: string;
+  status: string; // e.g. 'Out', 'Questionable', 'Day-To-Day'
+  detail?: string;
+}
+
+export interface SignalAttribution {
+  label: string;
+  impact: string; // e.g. '+0.24 xG', '+5%', 'Dengeli'
+  direction: 'home' | 'away' | 'over' | 'under' | 'neutral';
+  detail: string;
+}
+
+export interface CalibratedProjection {
+  homeXg?: number;
+  awayXg?: number;
+  homeWinProb: number;
+  drawProb: number;
+  awayWinProb: number;
+  over25Prob?: number;
+  bttsProb?: number;
+  recommendedMarket: string;
+  signals: SignalAttribution[];
+}
+
 export interface DeepMatchReport {
   venue?: string;
   city?: string;
   attendance?: number;
+  homeRestDays?: number;
+  awayRestDays?: number;
   homeRecent: TeamRecentProfile;
   awayRecent: TeamRecentProfile;
   h2hSummary: string;
@@ -189,6 +218,8 @@ export interface DeepMatchReport {
   h2hBttsRate?: number;
   leaders: MatchLeaderItem[];
   news: MatchNewsItem[];
+  injuries: InjuryItem[];
+  calibrated?: CalibratedProjection;
   proVerdict: string[];
   sharpAlerts: string[];
 }

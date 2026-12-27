@@ -4,14 +4,17 @@ import {
   parseRecordWinRate,
 } from './analysis';
 import {
+  CalibratedProjection,
   DeepMatchReport,
   H2HMatch,
+  InjuryItem,
   LeagueConfig,
   Match,
   MatchLeaderItem,
   MatchNewsItem,
   MatchOdds,
   RecentGame,
+  SignalAttribution,
   TeamInfo,
   TeamRecentProfile,
   TeamStandingStats,
@@ -860,8 +863,271 @@ function parseNews(data: any): MatchNewsItem[] {
   return items;
 }
 
+function computeRestDays(
+  recentGames: RecentGame[],
+  matchDateIso?: string
+): number | undefined {
+  if (!recentGames.length) return undefined;
+  const targetMs = matchDateIso ? new Date(matchDateIso).getTime() : Date.now();
+  if (Number.isNaN(targetMs)) return undefined;
+
+  let mostRecentMs = 0;
+  for (const g of recentGames) {
+    if (!g.date) continue;
+    const ms = new Date(g.date).getTime();
+    if (!Number.isNaN(ms) && ms < targetMs - 6 * 3600_000 && ms > mostRecentMs) {
+      mostRecentMs = ms;
+    }
+  }
+  if (!mostRecentMs) return undefined;
+  const diffDays = Math.round((targetMs - mostRecentMs) / 86_400_000);
+  return diffDays >= 0 && diffDays <= 45 ? diffDays : undefined;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function parseInjuries(data: any): InjuryItem[] {
+  const items: InjuryItem[] = [];
+  const rawList = Array.isArray(data?.injuries) ? data.injuries : [];
+  for (const teamBlock of rawList) {
+    const teamName =
+      teamBlock?.team?.shortDisplayName ??
+      teamBlock?.team?.displayName ??
+      teamBlock?.team?.abbreviation ??
+      'Takım';
+    const injList = Array.isArray(teamBlock?.injuries) ? teamBlock.injuries : [];
+    for (const inj of injList) {
+      const playerName =
+        inj?.athlete?.displayName ?? inj?.athlete?.shortName ?? '';
+      if (!playerName) continue;
+      items.push({
+        teamName,
+        playerName,
+        position: inj?.athlete?.position?.abbreviation,
+        status: inj?.status ?? 'Belirsiz',
+        detail: inj?.shortComment ?? inj?.longComment ?? inj?.type?.description,
+      });
+      if (items.length >= 14) return items;
+    }
+  }
+  return items;
+}
+
+function factorialSmall(n: number): number {
+  let r = 1;
+  for (let i = 2; i <= n; i++) r *= i;
+  return r;
+}
+
+function poissonSmall(lambda: number, k: number): number {
+  return (Math.pow(lambda, k) * Math.exp(-lambda)) / factorialSmall(k);
+}
+
+function buildCalibratedProjection(args: {
+  sport: 'soccer' | 'basketball';
+  homeName: string;
+  awayName: string;
+  baseHomeXg?: number;
+  baseAwayXg?: number;
+  baseHomeWinProb?: number;
+  baseDrawProb?: number;
+  baseAwayWinProb?: number;
+  homeRecent: TeamRecentProfile;
+  awayRecent: TeamRecentProfile;
+  h2hAvgGoals?: number;
+  h2hGamesCount: number;
+  homeRestDays?: number;
+  awayRestDays?: number;
+  injuries: InjuryItem[];
+}): CalibratedProjection | undefined {
+  const signals: SignalAttribution[] = [];
+
+  if (args.sport === 'soccer') {
+    const baseH = args.baseHomeXg ?? 1.45;
+    const baseA = args.baseAwayXg ?? 1.15;
+    let calH = baseH;
+    let calA = baseA;
+
+    // 1) Recent 5-game goal momentum blend (30% weight)
+    if (args.homeRecent.games.length >= 3 && args.awayRecent.games.length >= 3) {
+      const recentExpH = (args.homeRecent.avgGoalsFor + args.awayRecent.avgGoalsAgainst) / 2;
+      const recentExpA = (args.awayRecent.avgGoalsFor + args.homeRecent.avgGoalsAgainst) / 2;
+      const deltaH = (recentExpH - baseH) * 0.3;
+      const deltaA = (recentExpA - baseA) * 0.3;
+      calH += deltaH;
+      calA += deltaA;
+
+      const totalDelta = deltaH + deltaA;
+      signals.push({
+        label: 'Son 5 Maç Gol İvmesi',
+        impact: `${totalDelta >= 0 ? '+' : ''}${totalDelta.toFixed(2)} xG`,
+        direction:
+          totalDelta >= 0.12 ? 'over' : totalDelta <= -0.12 ? 'under' : 'neutral',
+        detail: `${args.homeName} son 5 maçta ${args.homeRecent.avgGoalsFor} at/${args.homeRecent.avgGoalsAgainst} ye • ${args.awayName} ${args.awayRecent.avgGoalsFor} at/${args.awayRecent.avgGoalsAgainst} ye.`,
+      });
+    }
+
+    // 2) H2H goal pace blend (12% weight)
+    if (args.h2hGamesCount >= 2 && typeof args.h2hAvgGoals === 'number') {
+      const curTotal = calH + calA;
+      const h2hShift = (args.h2hAvgGoals - curTotal) * 0.14;
+      const ratioH = calH / (curTotal || 1);
+      calH += h2hShift * ratioH;
+      calA += h2hShift * (1 - ratioH);
+      signals.push({
+        label: 'H2H Tempo Etkisi',
+        impact: `${h2hShift >= 0 ? '+' : ''}${h2hShift.toFixed(2)} xG`,
+        direction:
+          h2hShift >= 0.08 ? 'over' : h2hShift <= -0.08 ? 'under' : 'neutral',
+        detail: `Aralarındaki son ${args.h2hGamesCount} maçın gol ortalaması ${args.h2hAvgGoals.toFixed(2)} (sezon projeksiyonu ${curTotal.toFixed(2)}).`,
+      });
+    }
+
+    // 3) Rest Days / Fatigue Factor
+    if (
+      typeof args.homeRestDays === 'number' &&
+      typeof args.awayRestDays === 'number'
+    ) {
+      const restDiff = args.homeRestDays - args.awayRestDays;
+      if (Math.abs(restDiff) >= 2) {
+        const shift = Math.max(-0.14, Math.min(0.14, restDiff * 0.03));
+        calH += shift;
+        calA -= shift * 0.6;
+        signals.push({
+          label: 'Dinlenme & Yorgunluk',
+          impact: `${restDiff > 0 ? args.homeName : args.awayName} +${Math.abs(restDiff)}g`,
+          direction: restDiff > 0 ? 'home' : 'away',
+          detail: `${args.homeName} ${args.homeRestDays} gün, ${args.awayName} ${args.awayRestDays} gün dinlendi.`,
+        });
+      } else {
+        signals.push({
+          label: 'Dinlenme Dengesi',
+          impact: `${args.homeRestDays}g / ${args.awayRestDays}g`,
+          direction: 'neutral',
+          detail: 'İki takım da benzer dinlenme süresiyle maça çıkıyor; fiziksel yıpranma farkı minimal.',
+        });
+      }
+    }
+
+    calH = Math.max(0.35, Math.min(3.5, Math.round(calH * 100) / 100));
+    calA = Math.max(0.3, Math.min(3.1, Math.round(calA * 100) / 100));
+
+    // Recompute Poisson probs on calibrated xG
+    let hWin = 0;
+    let draw = 0;
+    let aWin = 0;
+    let o25 = 0;
+    let btts = 0;
+    for (let h = 0; h <= 6; h++) {
+      for (let a = 0; a <= 6; a++) {
+        const p = poissonSmall(calH, h) * poissonSmall(calA, a);
+        if (h > a) hWin += p;
+        else if (h === a) draw += p;
+        else aWin += p;
+        if (h + a >= 3) o25 += p;
+        if (h >= 1 && a >= 1) btts += p;
+      }
+    }
+    const tot = hWin + draw + aWin || 1;
+    const homeWinProb = Math.round((hWin / tot) * 100);
+    const drawProb = Math.round((draw / tot) * 100);
+    const awayWinProb = Math.max(1, 100 - homeWinProb - drawProb);
+    const over25Prob = Math.round(o25 * 100);
+    const bttsProb = Math.round(btts * 100);
+
+    const bestOptions = [
+      { m: 'MS 1', p: homeWinProb },
+      { m: 'MS 2', p: awayWinProb },
+      { m: '2.5 Üst', p: over25Prob },
+      { m: '2.5 Alt', p: 100 - over25Prob },
+      { m: 'KG Var', p: bttsProb },
+    ].sort((a, b) => b.p - a.p);
+
+    return {
+      homeXg: calH,
+      awayXg: calA,
+      homeWinProb,
+      drawProb,
+      awayWinProb,
+      over25Prob,
+      bttsProb,
+      recommendedMarket: `${bestOptions[0].m} (%${bestOptions[0].p})`,
+      signals,
+    };
+  }
+
+  // Basketball calibration (Rest days + NBA Injury report)
+  let hProb = args.baseHomeWinProb ?? 55;
+  if (
+    typeof args.homeRestDays === 'number' &&
+    typeof args.awayRestDays === 'number'
+  ) {
+    const restDiff = args.homeRestDays - args.awayRestDays;
+    if (args.awayRestDays <= 1 && args.homeRestDays >= 2) {
+      hProb += 5;
+      signals.push({
+        label: 'NBA Back-to-Back Yorgunluğu',
+        impact: `${args.homeName} +%5`,
+        direction: 'home',
+        detail: `${args.awayName} üst üste gün (back-to-back) maçına çıkıyor.`,
+      });
+    } else if (args.homeRestDays <= 1 && args.awayRestDays >= 2) {
+      hProb -= 5;
+      signals.push({
+        label: 'NBA Back-to-Back Yorgunluğu',
+        impact: `${args.awayName} +%5`,
+        direction: 'away',
+        detail: `${args.homeName} üst üste gün (back-to-back) maçına çıkıyor.`,
+      });
+    } else if (Math.abs(restDiff) >= 2) {
+      const shift = Math.max(-4, Math.min(4, restDiff * 1.5));
+      hProb += shift;
+      signals.push({
+        label: 'Dinlenme Avantajı',
+        impact: `${restDiff > 0 ? args.homeName : args.awayName} +${Math.abs(Math.round(shift))}%`,
+        direction: restDiff > 0 ? 'home' : 'away',
+        detail: `${args.homeName} ${args.homeRestDays}g vs ${args.awayName} ${args.awayRestDays}g dinlenme.`,
+      });
+    }
+  }
+
+  const homeOut = args.injuries.filter(
+    (i) =>
+      i.teamName.toLowerCase().includes(args.homeName.toLowerCase().slice(0, 4)) &&
+      i.status.toLowerCase() === 'out'
+  ).length;
+  const awayOut = args.injuries.filter(
+    (i) =>
+      i.teamName.toLowerCase().includes(args.awayName.toLowerCase().slice(0, 4)) &&
+      i.status.toLowerCase() === 'out'
+  ).length;
+  if (homeOut > 0 || awayOut > 0) {
+    const injShift = Math.max(-8, Math.min(8, (awayOut - homeOut) * 2.5));
+    hProb += injShift;
+    signals.push({
+      label: 'Canlı Sakatlık Etkisi',
+      impact:
+        injShift === 0
+          ? 'Dengeli'
+          : `${injShift > 0 ? args.homeName : args.awayName} +${Math.abs(Math.round(injShift))}%`,
+      direction: injShift > 0 ? 'home' : injShift < 0 ? 'away' : 'neutral',
+      detail: `Kesin eksik (Out): ${args.homeName} ${homeOut} oyuncu • ${args.awayName} ${awayOut} oyuncu.`,
+    });
+  }
+
+  const finalH = Math.max(15, Math.min(88, Math.round(hProb)));
+  const finalA = 100 - finalH;
+  return {
+    homeWinProb: finalH,
+    drawProb: 0,
+    awayWinProb: finalA,
+    recommendedMarket:
+      finalH >= finalA ? `MS 1 (%${finalH})` : `MS 2 (%${finalA})`,
+    signals,
+  };
+}
+
 /**
- * Fetch full Pro Match Detail (Last 5 real scores, H2H history, venue, attendance, leaders, news, sharp alerts)
+ * Fetch full Pro Match Detail (Last 5 real scores, H2H, rest days, injuries, Bayesian calibration)
  */
 export async function fetchMatchDeepReport(params: {
   espnSport: 'soccer' | 'basketball';
@@ -873,6 +1139,12 @@ export async function fetchMatchDeepReport(params: {
   awayName: string;
   homeSeasonPpg?: number;
   awaySeasonPpg?: number;
+  matchDate?: string;
+  baseHomeXg?: number;
+  baseAwayXg?: number;
+  baseHomeWinProb?: number;
+  baseDrawProb?: number;
+  baseAwayWinProb?: number;
 }): Promise<DeepMatchReport> {
   const url = `https://site.api.espn.com/apis/site/v2/sports/${params.espnSport}/${params.espnSlug}/summary?event=${params.espnEventId}`;
   const controller = new AbortController();
@@ -959,15 +1231,51 @@ export async function fetchMatchDeepReport(params: {
 
     const leaders = parseLeaders(data);
     const news = parseNews(data);
+    const injuries = parseInjuries(data);
+    const homeRestDays = computeRestDays(homeRecent.games, params.matchDate);
+    const awayRestDays = computeRestDays(awayRecent.games, params.matchDate);
     const rawAttendance = data?.gameInfo?.attendance;
     const attendance =
       typeof rawAttendance === 'number' && rawAttendance > 0
         ? rawAttendance
         : undefined;
 
+    const calibrated = buildCalibratedProjection({
+      sport: params.espnSport,
+      homeName: params.homeName,
+      awayName: params.awayName,
+      baseHomeXg: params.baseHomeXg,
+      baseAwayXg: params.baseAwayXg,
+      baseHomeWinProb: params.baseHomeWinProb,
+      baseDrawProb: params.baseDrawProb,
+      baseAwayWinProb: params.baseAwayWinProb,
+      homeRecent,
+      awayRecent,
+      h2hAvgGoals,
+      h2hGamesCount: h2hGames.length,
+      homeRestDays,
+      awayRestDays,
+      injuries,
+    });
+
     // Analytical Turkish sharp signals (no emojis)
     const sharpAlerts: string[] = [];
     const proVerdict: string[] = [];
+
+    if (
+      typeof homeRestDays === 'number' &&
+      typeof awayRestDays === 'number' &&
+      Math.abs(homeRestDays - awayRestDays) >= 2
+    ) {
+      sharpAlerts.push(
+        `Dinlenme Farkı: ${params.homeName} ${homeRestDays} gün, ${params.awayName} ${awayRestDays} gün dinlendi.`
+      );
+    }
+    if (injuries.length >= 3) {
+      sharpAlerts.push(
+        `Sakatlık Raporu: Maçta toplam ${injuries.length} oyuncu sakat/şüpheli listesinde — kadro kontrolü kritik.`
+      );
+    }
 
     if (homeRecent.games.length >= 3 && awayRecent.games.length >= 3) {
       const combinedOver25 = Math.round(
@@ -1035,6 +1343,8 @@ export async function fetchMatchDeepReport(params: {
       venue: data?.gameInfo?.venue?.fullName,
       city: data?.gameInfo?.venue?.address?.city,
       attendance,
+      homeRestDays,
+      awayRestDays,
       homeRecent,
       awayRecent,
       h2hSummary,
@@ -1044,6 +1354,8 @@ export async function fetchMatchDeepReport(params: {
       h2hBttsRate,
       leaders,
       news,
+      injuries,
+      calibrated,
       proVerdict,
       sharpAlerts,
     };
@@ -1065,6 +1377,7 @@ export async function fetchMatchDeepReport(params: {
       h2hGames: [],
       leaders: [],
       news: [],
+      injuries: [],
       proVerdict: [
         'Detaylı maç geçmişi şu an çekilemedi; sezonluk model verileri geçerlidir.',
       ],

@@ -396,6 +396,12 @@ export default function MatchCenterModal({
             awayName: match.awayTeam.name,
             homeSeasonPpg: match.homeTeam.standing?.ppg,
             awaySeasonPpg: match.awayTeam.standing?.ppg,
+            matchDate: match.date,
+            baseHomeXg: match.analysis.expectedHomeGoals,
+            baseAwayXg: match.analysis.expectedAwayGoals,
+            baseHomeWinProb: match.analysis.homeWinProb,
+            baseDrawProb: match.analysis.drawProb,
+            baseAwayWinProb: match.analysis.awayWinProb,
           }),
         });
         const data = await res.json();
@@ -1114,6 +1120,93 @@ export default function MatchCenterModal({
                 </div>
               </div>
 
+              {/* Bayesian Live Calibration & Signal Attribution */}
+              {deepReport?.calibrated && (
+                <div className="rounded-md border border-[#22C55E]/30 bg-[#08090C] p-3.5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F2430] pb-2.5">
+                    <div>
+                      <div className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#22C55E]">
+                        Canlı Kalibre Model (Sezon + Son 5 + H2H + Dinlenme)
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-[#8E97A8]">
+                        Kalibre Öneri:{' '}
+                        <span className="font-mono font-bold text-[#F4F6FA]">
+                          {deepReport.calibrated.recommendedMarket}
+                        </span>
+                        {typeof deepReport.homeRestDays === 'number' &&
+                          typeof deepReport.awayRestDays === 'number' && (
+                            <span className="ml-2 font-mono text-[10.5px] text-[#5A6376]">
+                              • Dinlenme: {match.homeTeam.shortName}{' '}
+                              <span className="text-[#F4F6FA]">{deepReport.homeRestDays}g</span> /{' '}
+                              {match.awayTeam.shortName}{' '}
+                              <span className="text-[#F4F6FA]">{deepReport.awayRestDays}g</span>
+                            </span>
+                          )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] tabular-nums">
+                      {typeof deepReport.calibrated.homeXg === 'number' &&
+                        typeof deepReport.calibrated.awayXg === 'number' && (
+                          <span className="rounded border border-[#1F2430] bg-[#101217] px-2 py-0.5 text-[#F4F6FA]">
+                            xG {deepReport.calibrated.homeXg.toFixed(2)} -{' '}
+                            {deepReport.calibrated.awayXg.toFixed(2)}
+                          </span>
+                        )}
+                      <span className="rounded border border-[#1F2430] bg-[#101217] px-2 py-0.5 text-[#22C55E]">
+                        1:%{deepReport.calibrated.homeWinProb}
+                      </span>
+                      {match.sport === 'football' && (
+                        <span className="rounded border border-[#1F2430] bg-[#101217] px-2 py-0.5 text-[#8E97A8]">
+                          X:%{deepReport.calibrated.drawProb}
+                        </span>
+                      )}
+                      <span className="rounded border border-[#1F2430] bg-[#101217] px-2 py-0.5 text-[#38BDF8]">
+                        2:%{deepReport.calibrated.awayWinProb}
+                      </span>
+                      {typeof deepReport.calibrated.over25Prob === 'number' && (
+                        <span className="rounded border border-[#1F2430] bg-[#101217] px-2 py-0.5 text-[#F59E0B]">
+                          2.5Ü:%{deepReport.calibrated.over25Prob}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {deepReport.calibrated.signals.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      {deepReport.calibrated.signals.map((sig, idx) => {
+                        const badgeColor =
+                          sig.direction === 'home' || sig.direction === 'over'
+                            ? 'text-[#22C55E] border-[#22C55E]/35 bg-[#22C55E]/10'
+                            : sig.direction === 'away' || sig.direction === 'under'
+                            ? 'text-[#38BDF8] border-[#38BDF8]/35 bg-[#38BDF8]/10'
+                            : 'text-[#8E97A8] border-[#2E3647] bg-[#161922]';
+                        return (
+                          <div
+                            key={`${sig.label}-${idx}`}
+                            className="rounded border border-[#1F2430] bg-[#101217] p-2.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-semibold text-[#F4F6FA]">
+                                {sig.label}
+                              </span>
+                              <span
+                                className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${badgeColor}`}
+                              >
+                                {sig.impact}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-[11px] leading-snug text-[#8E97A8]">
+                              {sig.detail}
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Tactical, Motivation & Risk Cards */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div className="rounded-md border border-[#1F2430] border-t-2 border-t-[#22C55E] bg-[#08090C] p-3">
@@ -1539,6 +1632,56 @@ export default function MatchCenterModal({
                       </div>
                     )}
                   </div>
+
+                  {/* Live Injury Report (NBA & Soccer when available) */}
+                  {deepReport.injuries && deepReport.injuries.length > 0 && (
+                    <div className="rounded-md border border-[#EF4444]/35 bg-[#08090C] p-3.5">
+                      <div className="mb-2.5 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 text-sm font-bold text-[#F4F6FA]">
+                          <AlertTriangle className="h-3.5 w-3.5 text-[#EF4444]" />
+                          Canlı Sakatlık &amp; Eksik Raporu
+                        </div>
+                        <span className="font-mono text-[10.5px] font-bold text-[#EF4444] tabular-nums">
+                          {deepReport.injuries.length} Oyuncu
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {deepReport.injuries.map((inj, idx) => {
+                          const isOut = inj.status.toLowerCase() === 'out';
+                          return (
+                            <div
+                              key={`${inj.playerName}-${idx}`}
+                              className="flex items-start justify-between gap-2 rounded border border-[#1F2430] bg-[#101217] px-2.5 py-2 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <div className="truncate font-semibold text-[#F4F6FA]">
+                                  {inj.playerName}
+                                  {inj.position ? (
+                                    <span className="ml-1 font-mono text-[10px] text-[#5A6376]">
+                                      ({inj.position})
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <div className="text-[10.5px] text-[#8E97A8] truncate">
+                                  {inj.teamName}
+                                  {inj.detail ? ` • ${inj.detail}` : ''}
+                                </div>
+                              </div>
+                              <span
+                                className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                                  isOut
+                                    ? 'border-[#EF4444]/40 bg-[#EF4444]/15 text-[#EF4444]'
+                                    : 'border-[#F59E0B]/40 bg-[#F59E0B]/15 text-[#F59E0B]'
+                                }`}
+                              >
+                                {isOut ? 'OUT' : inj.status}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Leaders & News */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">

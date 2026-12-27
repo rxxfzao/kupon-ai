@@ -14,6 +14,12 @@ export async function POST(req: NextRequest) {
       awayName,
       homeSeasonPpg,
       awaySeasonPpg,
+      matchDate,
+      baseHomeXg,
+      baseAwayXg,
+      baseHomeWinProb,
+      baseDrawProb,
+      baseAwayWinProb,
     } = body;
 
     if (!espnSport || !espnSlug || !espnEventId) {
@@ -35,6 +41,14 @@ export async function POST(req: NextRequest) {
         typeof homeSeasonPpg === 'number' ? homeSeasonPpg : undefined,
       awaySeasonPpg:
         typeof awaySeasonPpg === 'number' ? awaySeasonPpg : undefined,
+      matchDate: typeof matchDate === 'string' ? matchDate : undefined,
+      baseHomeXg: typeof baseHomeXg === 'number' ? baseHomeXg : undefined,
+      baseAwayXg: typeof baseAwayXg === 'number' ? baseAwayXg : undefined,
+      baseHomeWinProb:
+        typeof baseHomeWinProb === 'number' ? baseHomeWinProb : undefined,
+      baseDrawProb: typeof baseDrawProb === 'number' ? baseDrawProb : undefined,
+      baseAwayWinProb:
+        typeof baseAwayWinProb === 'number' ? baseAwayWinProb : undefined,
     });
 
     return NextResponse.json(report);

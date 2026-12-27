@@ -153,10 +153,12 @@ function buildPrompt(body: RequestBody): string {
         : `Takım Dereceleri: ${m.homeTeam.name} (${m.homeTeam.record || 'N/A'}) vs ${m.awayTeam.name} (${m.awayTeam.record || 'N/A'})`;
 
     const recentBlock = dr
-      ? `Son 5 Maç ve H2H Verisi:
-- ${m.homeTeam.shortName}: ${dr.homeRecent.avgGoalsFor} at / ${dr.homeRecent.avgGoalsAgainst} ye | 2.5 Üst %${dr.homeRecent.over25Rate} | KG Var %${dr.homeRecent.bttsRate} | Trend: ${dr.homeRecent.trend}
-- ${m.awayTeam.shortName}: ${dr.awayRecent.avgGoalsFor} at / ${dr.awayRecent.avgGoalsAgainst} ye | 2.5 Üst %${dr.awayRecent.over25Rate} | KG Var %${dr.awayRecent.bttsRate} | Trend: ${dr.awayRecent.trend}
+      ? `Son 5 Maç, Dinlenme, Sakatlık & H2H Verisi:
+- ${m.homeTeam.shortName}: ${dr.homeRecent.avgGoalsFor} at / ${dr.homeRecent.avgGoalsAgainst} ye | 2.5 Üst %${dr.homeRecent.over25Rate} | KG Var %${dr.homeRecent.bttsRate} | Trend: ${dr.homeRecent.trend}${dr.homeRestDays !== undefined ? ` | Dinlenme: ${dr.homeRestDays} gün` : ''}
+- ${m.awayTeam.shortName}: ${dr.awayRecent.avgGoalsFor} at / ${dr.awayRecent.avgGoalsAgainst} ye | 2.5 Üst %${dr.awayRecent.over25Rate} | KG Var %${dr.awayRecent.bttsRate} | Trend: ${dr.awayRecent.trend}${dr.awayRestDays !== undefined ? ` | Dinlenme: ${dr.awayRestDays} gün` : ''}
 - H2H: ${dr.h2hSummary}${dr.h2hAvgGoals !== undefined ? ` (Ort. ${dr.h2hAvgGoals} gol, 2.5 Üst %${dr.h2hOver25Rate})` : ''}
+- Canlı Sakatlık Listesi: ${dr.injuries && dr.injuries.length > 0 ? dr.injuries.slice(0, 6).map((i) => `${i.playerName} (${i.teamName}, ${i.status})`).join(', ') : 'Bildirilen kritik eksik yok'}
+- Bayesian Kalibre Model: ${dr.calibrated ? `MS1 %${dr.calibrated.homeWinProb}, X %${dr.calibrated.drawProb}, MS2 %${dr.calibrated.awayWinProb}${dr.calibrated.over25Prob !== undefined ? `, 2.5Ü %${dr.calibrated.over25Prob}` : ''} | Önerilen: ${dr.calibrated.recommendedMarket}` : 'Yok'}
 - Keskin Sinyaller: ${dr.sharpAlerts.join(' | ') || 'Yok'}`
       : '';
 
