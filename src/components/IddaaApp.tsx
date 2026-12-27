@@ -617,18 +617,15 @@ export default function IddaaApp({
       .sort((a, b) => a.priority - b.priority);
   }, [filteredBulletinMatches]);
 
-  // Quick Presets
-  const applyPreset = (preset: 'banko3' | 'gol3' | 'high4') => {
+  // Live Precomputed Quick Presets (with real combined odds)
+  const presetKits = useMemo(() => {
     const pool = matches.filter((m) => m.status === 'upcoming');
     const sourcePool = pool.length >= 3 ? pool : matches;
 
-    let picks: CouponSelection[] = [];
-
-    if (preset === 'banko3') {
-      const sorted = [...sourcePool].sort(
-        (a, b) => b.analysis.bestPick.probability - a.analysis.bestPick.probability
-      );
-      picks = sorted.slice(0, 3).map((m) => ({
+    const banko3: CouponSelection[] = [...sourcePool]
+      .sort((a, b) => b.analysis.bestPick.probability - a.analysis.bestPick.probability)
+      .slice(0, 3)
+      .map((m) => ({
         matchId: m.id,
         matchName: `${m.homeTeam.shortName} - ${m.awayTeam.shortName}`,
         leagueName: m.leagueShortName,
@@ -640,14 +637,12 @@ export default function IddaaApp({
         confidence: m.analysis.bestPick.confidence,
         matchDate: m.date,
       }));
-    } else if (preset === 'gol3') {
-      const footballPool = sourcePool.filter(
-        (m) => m.sport === 'football' && typeof m.analysis.over25Prob === 'number'
-      );
-      const sorted = [...footballPool].sort(
-        (a, b) => (b.analysis.over25Prob ?? 0) - (a.analysis.over25Prob ?? 0)
-      );
-      picks = sorted.slice(0, 3).map((m) => {
+
+    const gol3: CouponSelection[] = [...sourcePool]
+      .filter((m) => m.sport === 'football' && typeof m.analysis.over25Prob === 'number')
+      .sort((a, b) => (b.analysis.over25Prob ?? 0) - (a.analysis.over25Prob ?? 0))
+      .slice(0, 3)
+      .map((m) => {
         const prob = m.analysis.over25Prob ?? 55;
         const odds = m.odds.over25 ?? 1.82;
         return {
@@ -663,18 +658,21 @@ export default function IddaaApp({
           matchDate: m.date,
         };
       });
-    } else {
-      const candidates = sourcePool.map((m) => {
+
+    const high4: CouponSelection[] = sourcePool
+      .map((m) => {
         const valuePick =
           m.analysis.marketTable.find(
             (r) => r.odds >= 1.85 && r.odds <= 3.1 && r.probability >= 36
           ) ?? m.analysis.bestPick;
         return { match: m, pick: valuePick };
-      });
-      candidates.sort(
-        (a, b) => b.pick.valueEdge + b.pick.kellyUnit - (a.pick.valueEdge + a.pick.kellyUnit)
-      );
-      picks = candidates.slice(0, 4).map(({ match: m, pick }) => ({
+      })
+      .sort(
+        (a, b) =>
+          b.pick.valueEdge + b.pick.kellyUnit - (a.pick.valueEdge + a.pick.kellyUnit)
+      )
+      .slice(0, 4)
+      .map(({ match: m, pick }) => ({
         matchId: m.id,
         matchName: `${m.homeTeam.shortName} - ${m.awayTeam.shortName}`,
         leagueName: m.leagueShortName,
@@ -686,8 +684,30 @@ export default function IddaaApp({
         confidence: deriveConfidence(pick.probability),
         matchDate: m.date,
       }));
-    }
 
+    const calcOdds = (arr: CouponSelection[]) =>
+      arr.length ? Math.round(arr.reduce((acc, s) => acc * s.odds, 1) * 100) / 100 : 0;
+
+    return {
+      banko3: { picks: banko3, totalOdds: calcOdds(banko3) },
+      gol3: { picks: gol3, totalOdds: calcOdds(gol3) },
+      high4: { picks: high4, totalOdds: calcOdds(high4) },
+    };
+  }, [matches]);
+
+  const activePreset = useMemo(() => {
+    if (selections.length === 0) return null;
+    const sig = (arr: CouponSelection[]) =>
+      arr.map((s) => `${s.matchId}:${s.market}`).sort().join('|');
+    const cur = sig(selections);
+    if (cur === sig(presetKits.banko3.picks)) return 'banko3';
+    if (cur === sig(presetKits.gol3.picks)) return 'gol3';
+    if (cur === sig(presetKits.high4.picks)) return 'high4';
+    return null;
+  }, [selections, presetKits]);
+
+  const applyPreset = (preset: 'banko3' | 'gol3' | 'high4') => {
+    const picks = presetKits[preset].picks;
     if (picks.length > 0) {
       setSelections(picks);
     }
@@ -1178,37 +1198,73 @@ export default function IddaaApp({
                   </div>
                 </div>
 
-                {/* Quick Presets — clean monochrome segmented strip */}
-                <div className="flex items-center gap-2">
-                  <span className="hidden sm:inline font-mono text-[10px] font-medium uppercase tracking-wider text-[#5A6376]">
-                    Otomatik Kupon
-                  </span>
-                  <div className="inline-flex items-center overflow-hidden rounded border border-[#1F2430] bg-[#08090C] divide-x divide-[#1F2430]">
-                    <button
-                      type="button"
-                      onClick={() => applyPreset('banko3')}
-                      className="inline-flex h-7 items-center gap-1.5 px-2.5 text-[11px] font-medium text-[#8E97A8] transition-colors hover:bg-[#161922] hover:text-[#F4F6FA] active:bg-[#1F2430] cursor-pointer"
-                    >
-                      <span>Düşük Risk</span>
-                      <span className="font-mono text-[10px] text-[#5A6376]">3M</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => applyPreset('gol3')}
-                      className="inline-flex h-7 items-center gap-1.5 px-2.5 text-[11px] font-medium text-[#8E97A8] transition-colors hover:bg-[#161922] hover:text-[#F4F6FA] active:bg-[#1F2430] cursor-pointer"
-                    >
-                      <span>Gol Odaklı</span>
-                      <span className="font-mono text-[10px] text-[#5A6376]">3M</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => applyPreset('high4')}
-                      className="inline-flex h-7 items-center gap-1.5 px-2.5 text-[11px] font-medium text-[#8E97A8] transition-colors hover:bg-[#161922] hover:text-[#F4F6FA] active:bg-[#1F2430] cursor-pointer"
-                    >
-                      <span>Yüksek Oran</span>
-                      <span className="font-mono text-[10px] text-[#5A6376]">4M</span>
-                    </button>
-                  </div>
+                {/* Live Odds Quick-Slip Presets — Trading-Desk Signal Bar Style */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      {
+                        id: 'banko3' as const,
+                        label: 'Düşük Risk',
+                        count: presetKits.banko3.picks.length,
+                        odds: presetKits.banko3.totalOdds,
+                        bar: 'bg-[#22C55E]',
+                        oddText: 'text-[#22C55E]',
+                        activeRing: 'border-[#22C55E]/60 bg-[#141920]',
+                      },
+                      {
+                        id: 'gol3' as const,
+                        label: 'Gol Odaklı',
+                        count: presetKits.gol3.picks.length,
+                        odds: presetKits.gol3.totalOdds,
+                        bar: 'bg-[#38BDF8]',
+                        oddText: 'text-[#38BDF8]',
+                        activeRing: 'border-[#38BDF8]/60 bg-[#141920]',
+                      },
+                      {
+                        id: 'high4' as const,
+                        label: 'Yüksek Oran',
+                        count: presetKits.high4.picks.length,
+                        odds: presetKits.high4.totalOdds,
+                        bar: 'bg-[#F59E0B]',
+                        oddText: 'text-[#F59E0B]',
+                        activeRing: 'border-[#F59E0B]/60 bg-[#141920]',
+                      },
+                    ]
+                  ).map((item) => {
+                    const isActive = activePreset === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => applyPreset(item.id)}
+                        disabled={item.count === 0}
+                        className={`group relative inline-flex h-8 items-center gap-2 overflow-hidden rounded border pl-3 pr-2.5 text-left transition-all cursor-pointer disabled:opacity-40 ${
+                          isActive
+                            ? item.activeRing
+                            : 'border-[#1F2430] bg-[#0B0D12] hover:border-[#2E3647] hover:bg-[#131720]'
+                        }`}
+                      >
+                        <span
+                          className={`absolute bottom-1 left-0 top-1 w-[2.5px] rounded-r ${item.bar} transition-opacity ${
+                            isActive ? 'opacity-100' : 'opacity-70 group-hover:opacity-100'
+                          }`}
+                        />
+                        <span className="text-[11px] font-medium text-[#D6DCE8] group-hover:text-white">
+                          {item.label}
+                        </span>
+                        <span className="font-mono text-[10px] text-[#5A6376] tabular-nums">
+                          {item.count}M
+                        </span>
+                        {item.odds > 0 && (
+                          <span
+                            className={`rounded bg-[#08090C] px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${item.oddText}`}
+                          >
+                            {item.odds.toFixed(2)}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
