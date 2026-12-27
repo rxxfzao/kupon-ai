@@ -9,6 +9,8 @@ import {
   ChevronUp,
   Copy,
   Cpu,
+  Download,
+  Link2,
   Loader2,
   Receipt,
   ShieldCheck,
@@ -16,6 +18,8 @@ import {
   X,
 } from 'lucide-react';
 import { analyzeCoupon } from '@/lib/analysis';
+import { downloadCouponPng } from '@/lib/couponImage';
+import { encodeCouponToUrl } from '@/lib/couponShare';
 import { CouponSelection, StructuredAIComment } from '@/lib/types';
 
 export interface CouponStudioProps {
@@ -62,6 +66,7 @@ export default function CouponStudio({
   const [couponName, setCouponName] = useState('');
   const [authorName, setAuthorName] = useState('');
   const [copied, setCopied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
 
   const [aiAuditState, setAiAuditState] = useState<{
@@ -117,6 +122,44 @@ export default function CouponStudio({
     } catch {
       // fallback silently
     }
+  };
+
+  const handleCopyShareLink = async () => {
+    if (selections.length === 0) return;
+    const url = encodeCouponToUrl(
+      selections,
+      stake,
+      isSystemActive,
+      authorName,
+      couponName
+    );
+    try {
+      await navigator.clipboard.writeText(url);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2200);
+    } catch {
+      // fallback silently
+    }
+  };
+
+  const handleDownloadPng = () => {
+    if (selections.length === 0) return;
+    downloadCouponPng({
+      selections,
+      stake,
+      totalOdds: analysis.totalOdds,
+      potentialPayout: analysis.potentialPayout,
+      riskLabel: analysis.riskLabel,
+      riskScore: analysis.riskScore,
+      hitProbability: analysis.simulation.hitProbability,
+      systemLabel: isSystemActive && sysBreakdown ? sysBreakdown.systemLabel : undefined,
+      systemMinReturn:
+        isSystemActive && sysBreakdown ? sysBreakdown.minReturnIfOneMisses : undefined,
+      systemMaxReturn:
+        isSystemActive && sysBreakdown ? sysBreakdown.maxReturnIfAllHit : undefined,
+      author: authorName.trim() || undefined,
+      couponName: couponName.trim() || undefined,
+    });
   };
 
   const handleSave = () => {
@@ -658,44 +701,72 @@ export default function CouponStudio({
               />
             </div>
 
-            {/* Action Buttons */}
-            <div className="grid grid-cols-2 gap-2">
+            {/* Share & Export Strip (WhatsApp / Link / PNG) */}
+            <div className="grid grid-cols-3 gap-1.5">
               <button
                 type="button"
                 onClick={handleCopyWhatsApp}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded border border-[#1F2430] bg-[#08090C] px-3 text-xs font-semibold text-[#F4F6FA] transition-colors hover:border-[#2E3647] hover:bg-[#161922]"
+                className="inline-flex h-8 items-center justify-center gap-1 rounded border border-[#1F2430] bg-[#08090C] px-2 text-[11px] font-semibold text-[#F4F6FA] transition-colors hover:border-[#2E3647] hover:bg-[#161922] cursor-pointer"
               >
                 {copied ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-[#22C55E]" />
-                    <span className="text-[#22C55E]">Kopyalandı</span>
+                    <Check className="h-3 w-3 text-[#22C55E]" />
+                    <span className="text-[#22C55E]">Tamam</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="h-3.5 w-3.5 text-[#8E97A8]" />
-                    WhatsApp
+                    <Copy className="h-3 w-3 text-[#8E97A8]" />
+                    <span>WhatsApp</span>
                   </>
                 )}
               </button>
 
               <button
                 type="button"
-                onClick={handleSave}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded bg-[#22C55E] px-3 text-xs font-bold text-[#08090C] transition-colors hover:bg-[#22C55E]/90"
+                onClick={handleCopyShareLink}
+                className="inline-flex h-8 items-center justify-center gap-1 rounded border border-[#1F2430] bg-[#08090C] px-2 text-[11px] font-semibold text-[#F4F6FA] transition-colors hover:border-[#38BDF8]/50 hover:text-[#38BDF8] cursor-pointer"
               >
-                {savedNotice ? (
+                {linkCopied ? (
                   <>
-                    <Check className="h-3.5 w-3.5" />
-                    Kaydedildi
+                    <Check className="h-3 w-3 text-[#22C55E]" />
+                    <span className="text-[#22C55E]">Kopya</span>
                   </>
                 ) : (
                   <>
-                    <Bookmark className="h-3.5 w-3.5" />
-                    Kuponu Kaydet
+                    <Link2 className="h-3 w-3 text-[#8E97A8]" />
+                    <span>Link At</span>
                   </>
                 )}
               </button>
+
+              <button
+                type="button"
+                onClick={handleDownloadPng}
+                className="inline-flex h-8 items-center justify-center gap-1 rounded border border-[#1F2430] bg-[#08090C] px-2 text-[11px] font-semibold text-[#F4F6FA] transition-colors hover:border-[#22C55E]/50 hover:text-[#22C55E] cursor-pointer"
+              >
+                <Download className="h-3 w-3 text-[#8E97A8]" />
+                <span>PNG İndir</span>
+              </button>
             </div>
+
+            {/* Primary Save Button */}
+            <button
+              type="button"
+              onClick={handleSave}
+              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[#22C55E] px-3 text-xs font-bold text-[#08090C] transition-colors hover:bg-[#22C55E]/90 cursor-pointer"
+            >
+              {savedNotice ? (
+                <>
+                  <Check className="h-3.5 w-3.5" />
+                  Kupon Kaydedildi
+                </>
+              ) : (
+                <>
+                  <Bookmark className="h-3.5 w-3.5" />
+                  Kuponu Kaydet
+                </>
+              )}
+            </button>
           </>
         )}
       </div>

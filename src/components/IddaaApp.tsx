@@ -21,6 +21,8 @@ import {
   X,
 } from 'lucide-react';
 import { analyzeCoupon } from '@/lib/analysis';
+import { decodeCouponFromParam } from '@/lib/couponShare';
+import { evaluateLegStatus } from '@/lib/liveTracker';
 import {
   AIPick,
   CouponSelection,
@@ -348,15 +350,18 @@ export default function IddaaApp({
   const [apiKey, setApiKey] = useState<string>('');
   const [apiKeyDraft, setApiKeyDraft] = useState<string>('');
 
-  // Bankroll Ledger state
+  // Bankroll Ledger & Group Sync state
   const [savedCoupons, setSavedCoupons] = useState<SavedCoupon[]>([]);
+  const [cloudEnabled, setCloudEnabled] = useState<boolean>(false);
+  const [supabaseHelpOpen, setSupabaseHelpOpen] = useState<boolean>(false);
+  const [sharedBanner, setSharedBanner] = useState<string | null>(null);
   const [ledgerStatusFilter, setLedgerStatusFilter] = useState<
     'all' | SavedCoupon['status']
   >('all');
   const [ledgerAuthorFilter, setLedgerAuthorFilter] = useState<string>('all');
   const [copiedCouponId, setCopiedCouponId] = useState<string | null>(null);
 
-  // Hydrate localStorage
+  // Hydrate localStorage, check ?kupon= share URL, and check Supabase cloud sync
   useEffect(() => {
     const timer = window.setTimeout(() => {
       try {
@@ -370,10 +375,46 @@ export default function IddaaApp({
           const parsed = JSON.parse(rawCoupons);
           if (Array.isArray(parsed)) setSavedCoupons(parsed as SavedCoupon[]);
         }
+
+        // Load shared coupon from ?kupon=...
+        const urlParams = new URLSearchParams(window.location.search);
+        const kuponParam = urlParams.get('kupon');
+        if (kuponParam) {
+          const decoded = decodeCouponFromParam(kuponParam);
+          if (decoded && decoded.s.length > 0) {
+            setSelections(decoded.s);
+            setStake(decoded.k);
+            const totOdds = decoded.s.reduce((acc, s) => acc * s.odds, 1).toFixed(2);
+            setSharedBanner(
+              `Paylaşılan kupon yüklendi${decoded.a ? ` (${decoded.a})` : ''}: ${decoded.s.length} maç • ${totOdds} oran`
+            );
+            urlParams.delete('kupon');
+            const cleanUrl =
+              window.location.pathname +
+              (urlParams.toString() ? `?${urlParams.toString()}` : '');
+            window.history.replaceState({}, '', cleanUrl);
+          }
+        }
       } catch {
-        // ignore localStorage errors
+        // ignore localStorage/URL errors
       }
     }, 0);
+
+    // Check optional Supabase cloud group sync
+    fetch('/api/group-coupons', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.cloudEnabled) {
+          setCloudEnabled(true);
+          if (Array.isArray(data.coupons) && data.coupons.length > 0) {
+            setSavedCoupons(data.coupons as SavedCoupon[]);
+          }
+        }
+      })
+      .catch(() => {
+        // offline/local mode
+      });
+
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -456,16 +497,37 @@ export default function IddaaApp({
       status: 'bekliyor',
     };
     persistCoupons([newCoupon, ...savedCoupons]);
+    if (cloudEnabled) {
+      fetch('/api/group-coupons', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newCoupon),
+      }).catch(() => {});
+    }
   };
 
   const handleUpdateCouponStatus = (id: string, status: SavedCoupon['status']) => {
     persistCoupons(
       savedCoupons.map((c) => (c.id === id ? { ...c, status } : c))
     );
+    if (cloudEnabled) {
+      fetch('/api/group-coupons', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, status }),
+      }).catch(() => {});
+    }
   };
 
   const handleDeleteCoupon = (id: string) => {
     persistCoupons(savedCoupons.filter((c) => c.id !== id));
+    if (cloudEnabled) {
+      fetch('/api/group-coupons', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      }).catch(() => {});
+    }
   };
 
   const handleSaveApiKey = () => {
@@ -1029,6 +1091,63 @@ export default function IddaaApp({
       .slice(0, 4);
   }, [matches]);
 
+  // Live match lookup map for Saved Coupon live leg tracking
+  const liveMatchMap = useMemo(() => {
+    const map = new Map<string, Match>();
+    for (const m of matches) map.set(m.id, m);
+    return map;
+  }, [matches]);
+
+  // Friend Group Leaderboard aggregated by author
+  const groupLeaderboard = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        author: string;
+        total: number;
+        won: number;
+        lost: number;
+        staked: number;
+        net: number;
+      }
+    >();
+
+    for (const c of savedCoupons) {
+      const key = c.author || 'Anonim';
+      const entry = map.get(key) ?? {
+        author: key,
+        total: 0,
+        won: 0,
+        lost: 0,
+        staked: 0,
+        net: 0,
+      };
+      entry.total++;
+      if (c.status === 'tuttu') {
+        entry.won++;
+        entry.staked += c.stake;
+        entry.net += c.stake * c.totalOdds - c.stake;
+      } else if (c.status === 'yattı') {
+        entry.lost++;
+        entry.staked += c.stake;
+        entry.net -= c.stake;
+      }
+      map.set(key, entry);
+    }
+
+    return Array.from(map.values())
+      .map((e) => {
+        const settled = e.won + e.lost;
+        return {
+          ...e,
+          net: Math.round(e.net),
+          winRate: settled > 0 ? Math.round((e.won / settled) * 100) : 0,
+          roi: e.staked > 0 ? Math.round((e.net / e.staked) * 1000) / 10 : 0,
+        };
+      })
+      .sort((a, b) => b.net - a.net || b.won - a.won);
+  }, [savedCoupons]);
+
   // Bankroll KPIs & Filters
   const ledgerAuthors = useMemo(() => {
     const set = new Set<string>();
@@ -1322,6 +1441,20 @@ export default function IddaaApp({
       {/* Main Content + Sticky Dark Coupon Studio */}
       <main className="mx-auto flex w-full max-w-[1480px] flex-1 items-start gap-5 px-3 pb-24 pt-4 sm:px-5 lg:pb-10">
         <div className="min-w-0 flex-1 space-y-3.5">
+          {/* Shared Coupon Loaded Toast */}
+          {sharedBanner && (
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-[#22C55E]/40 bg-[#22C55E]/10 px-3.5 py-2.5 text-xs text-[#F4F6FA]">
+              <span className="font-semibold text-[#22C55E]">{sharedBanner}</span>
+              <button
+                type="button"
+                onClick={() => setSharedBanner(null)}
+                className="text-[#8E97A8] hover:text-white cursor-pointer"
+                aria-label="Kapat"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
           {/* ============================================================== */}
           {/* VIEW 1: BÜLTEN */}
           {/* ============================================================== */}
@@ -2231,6 +2364,138 @@ export default function IddaaApp({
               {/* SVG Bankroll Curve */}
               <BankrollCurveChart coupons={filteredCoupons} />
 
+              {/* Friend Group Leaderboard + Cloud Sync Status */}
+              <div className="rounded-lg border border-[#1F2430] bg-[#101217] overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F2430] bg-[#161922] px-4 py-2.5">
+                  <div className="flex items-center gap-2">
+                    <Trophy className="h-3.5 w-3.5 text-[#F59E0B]" />
+                    <span className="text-xs font-bold text-[#F4F6FA]">
+                      Arkadaş Grubu Liderlik Tablosu
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`rounded border px-2 py-0.5 font-mono text-[10px] font-bold ${
+                        cloudEnabled
+                          ? 'border-[#22C55E]/40 bg-[#22C55E]/10 text-[#22C55E]'
+                          : 'border-[#2E3647] bg-[#08090C] text-[#8E97A8]'
+                      }`}
+                    >
+                      {cloudEnabled ? 'BULUT SENKRON (SUPABASE)' : 'YEREL MOD'}
+                    </span>
+                    {!cloudEnabled && (
+                      <button
+                        type="button"
+                        onClick={() => setSupabaseHelpOpen((v) => !v)}
+                        className="rounded border border-[#38BDF8]/40 bg-[#38BDF8]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#38BDF8] hover:bg-[#38BDF8]/20 cursor-pointer"
+                      >
+                        {supabaseHelpOpen ? 'Kapat' : 'Ortak Bulut Kur (0 TL)'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {supabaseHelpOpen && !cloudEnabled && (
+                  <div className="border-b border-[#1F2430] bg-[#08090C] p-3.5 text-[11px] text-[#8E97A8] space-y-2">
+                    <p>
+                      Tüm arkadaşlarının kuponları tek ortak tabloda birleşsin diye{' '}
+                      <strong className="text-[#F4F6FA]">supabase.com</strong>&apos;dan ücretsiz proje açıp SQL Editor&apos;da şu tabloyu oluştur ve Vercel&apos;e{' '}
+                      <code className="text-[#22C55E]">SUPABASE_URL</code> +{' '}
+                      <code className="text-[#22C55E]">SUPABASE_ANON_KEY</code> ekle:
+                    </p>
+                    <pre className="overflow-x-auto rounded border border-[#1F2430] bg-[#101217] p-2.5 font-mono text-[10px] text-[#F4F6FA]">
+{`create table group_coupons (
+  id text primary key,
+  name text not null,
+  author text not null,
+  created_at timestamptz default now(),
+  stake numeric not null,
+  total_odds numeric not null,
+  selections jsonb not null,
+  status text default 'bekliyor'
+);
+alter table group_coupons disable row level security;`}
+                    </pre>
+                  </div>
+                )}
+
+                {groupLeaderboard.length === 0 ? (
+                  <div className="px-4 py-5 text-center text-xs text-[#5A6376]">
+                    Liderlik tablosu için en az 1 kupon kaydet.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-[#1F2430] bg-[#08090C] font-mono text-[10px] uppercase text-[#5A6376]">
+                          <th className="px-4 py-2">Sıra</th>
+                          <th className="px-3 py-2">Oyuncu</th>
+                          <th className="px-3 py-2 text-center">Kupon</th>
+                          <th className="px-3 py-2 text-center">Tutan / Yatan</th>
+                          <th className="px-3 py-2 text-center">Başarı</th>
+                          <th className="px-4 py-2 text-right">Net Kasa</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#1F2430]/70 font-mono tabular-nums">
+                        {groupLeaderboard.map((row, idx) => (
+                          <tr
+                            key={row.author}
+                            onClick={() =>
+                              setLedgerAuthorFilter(
+                                ledgerAuthorFilter === row.author ? 'all' : row.author
+                              )
+                            }
+                            className="hover:bg-[#161922]/60 cursor-pointer transition-colors"
+                          >
+                            <td className="px-4 py-2 font-bold text-[#8E97A8]">
+                              #{idx + 1}
+                            </td>
+                            <td className="px-3 py-2 font-sans font-semibold text-[#F4F6FA]">
+                              <span>{row.author}</span>
+                              {idx === 0 && row.net > 0 && (
+                                <span className="ml-2 rounded border border-[#22C55E]/40 bg-[#22C55E]/10 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-[#22C55E]">
+                                  KRAL
+                                </span>
+                              )}
+                              {idx === groupLeaderboard.length - 1 &&
+                                groupLeaderboard.length > 1 &&
+                                row.net < 0 && (
+                                  <span className="ml-2 rounded border border-[#EF4444]/40 bg-[#EF4444]/10 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-[#EF4444]">
+                                    YATIRAN
+                                  </span>
+                                )}
+                            </td>
+                            <td className="px-3 py-2 text-center text-[#8E97A8]">
+                              {row.total}
+                            </td>
+                            <td className="px-3 py-2 text-center">
+                              <span className="text-[#22C55E]">{row.won}</span>
+                              <span className="text-[#5A6376]"> / </span>
+                              <span className="text-[#EF4444]">{row.lost}</span>
+                            </td>
+                            <td className="px-3 py-2 text-center text-[#F4F6FA]">
+                              %{row.winRate}
+                            </td>
+                            <td
+                              className={`px-4 py-2 text-right font-bold ${
+                                row.net > 0
+                                  ? 'text-[#22C55E]'
+                                  : row.net < 0
+                                  ? 'text-[#EF4444]'
+                                  : 'text-[#8E97A8]'
+                              }`}
+                            >
+                              {row.net > 0 ? '+' : ''}
+                              {row.net.toLocaleString('tr-TR')} TL
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
               {/* Ledger Filters */}
               <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#1F2430] bg-[#101217] p-3">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -2350,24 +2615,51 @@ export default function IddaaApp({
 
                         <div className="p-3.5 space-y-3">
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                            {coupon.selections.map((leg, i) => (
-                              <div
-                                key={`${coupon.id}-${leg.matchId}-${i}`}
-                                className="flex items-center justify-between gap-2 rounded border border-[#1F2430] bg-[#08090C] px-2.5 py-1.5 text-xs"
-                              >
-                                <div className="min-w-0">
-                                  <span className="truncate block font-semibold text-[#F4F6FA]">
-                                    {leg.matchName}
-                                  </span>
-                                  <span className="text-[10.5px] font-bold text-[#22C55E]">
-                                    {leg.market}
+                            {coupon.selections.map((leg, i) => {
+                              const liveEval = evaluateLegStatus(leg, liveMatchMap);
+                              const liveBadgeCls =
+                                liveEval.state === 'won'
+                                  ? 'border-[#22C55E]/50 bg-[#22C55E]/15 text-[#22C55E]'
+                                  : liveEval.state === 'winning'
+                                  ? 'border-[#22C55E]/35 bg-[#22C55E]/10 text-[#22C55E]'
+                                  : liveEval.state === 'lost'
+                                  ? 'border-[#EF4444]/50 bg-[#EF4444]/15 text-[#EF4444]'
+                                  : liveEval.state === 'losing'
+                                  ? 'border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#F59E0B]'
+                                  : 'border-[#1F2430] bg-[#101217] text-[#5A6376]';
+                              return (
+                                <div
+                                  key={`${coupon.id}-${leg.matchId}-${i}`}
+                                  className="flex items-center justify-between gap-2 rounded border border-[#1F2430] bg-[#08090C] px-2.5 py-2 text-xs"
+                                >
+                                  <div className="min-w-0">
+                                    <span className="truncate block font-semibold text-[#F4F6FA]">
+                                      {leg.matchName}
+                                    </span>
+                                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                                      <span className="text-[10.5px] font-bold text-[#22C55E]">
+                                        {leg.market}
+                                      </span>
+                                      {liveEval.scoreText && (
+                                        <span className="font-mono text-[10px] font-bold text-[#F4F6FA] tabular-nums">
+                                          {liveEval.scoreText} ({liveEval.minuteText})
+                                        </span>
+                                      )}
+                                      {liveEval.state !== 'pending' && (
+                                        <span
+                                          className={`rounded border px-1.5 py-[1px] font-mono text-[9.5px] font-bold uppercase ${liveBadgeCls}`}
+                                        >
+                                          {liveEval.badgeText}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <span className="shrink-0 font-mono text-xs font-bold text-[#F4F6FA] tabular-nums">
+                                    {leg.odds.toFixed(2)}
                                   </span>
                                 </div>
-                                <span className="shrink-0 font-mono text-xs font-bold text-[#F4F6FA] tabular-nums">
-                                  {leg.odds.toFixed(2)}
-                                </span>
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
 
                           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1F2430] pt-2.5">
